@@ -35,7 +35,19 @@ def show_books(catalog: dict[str, str]) -> None:
 
 
 def borrow_book(catalog: dict[str, str], title: str) -> None:
-  if title not in catalog:
+  title = title.strip().lower()
+
+  for key in catalog:
+    if key.lower() == title:
+      if catalog[key] == "Available":
+        catalog[key] = "Checked Out"
+        print(f"You borrowed '{key}'.")
+      else:
+        print(f"'{key}' is currently {catalog[key]}.")
+      return
+
+  print(f"'{title}' does not exist in the library.")
+  if title.lower() not in catalog:
     print(f"'{title}' does not exist in the library.")
   elif catalog[title] != "Available":
     print(f"'{title}' is currently {catalog[title]}.")
@@ -68,14 +80,14 @@ def add_book(
 print("Show books:")
 show_books(library)
 
-print("\nBorrow the book 'Python101'\n")
-borrow_book(library, "Python101")
+print("\nBorrow the book 'python101'\n")
+borrow_book(library, "python101")
 
-print("\nBorrow the book 'Python101'\n")
-borrow_book(library, "Python101")  # Already checked out
+print("\nBorrow the book 'python101'\n")
+borrow_book(library, "python101")  # Already checked out
 
-print("\nReturn the book 'Python101'\n")
-return_book(library, "Python101")
+print("\nReturn the book 'python101'\n")
+return_book(library, "python101")
 
 print("\nAdd book'LinearAlgebra'\n")
 add_book(library, "LinearAlgebra")
