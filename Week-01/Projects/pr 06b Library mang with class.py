@@ -118,7 +118,6 @@ if __name__ == "__main__":
 
   lib = Library(initial_library)
   print_catalog(lib)
-
   run_borrow(lib, "  python101 ")
   run_borrow(lib, "PYTHON101")
   run_return(lib, "python101")

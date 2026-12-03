@@ -82,13 +82,11 @@ def load_library_from_json(file_path: str | Path) -> dict[str, str]:
   return {str(k): str(v) for k, v in data.items()}
 
 
-def generate_sample_json(
-    file_path: str | Path, count: int = 100
-) -> dict[str, str]:
-  sample = {
-      f"Book{i:03d}": "Available" if i % 5 != 0 else "Checked Out"
-      for i in range(1, count + 1)
-  }
+def generate_sample_json(file_path: str | Path) -> dict[str, str]:
+  sample: dict[str, str] = {f"Book{i:03d}": "Available" for i in range(1, 8)}
+  for title in ("Python101", "DataScience", "Algorithms"):
+    sample[title] = "Available"
+
   Path(file_path).write_text(
       json.dumps(sample, indent=2, ensure_ascii=False), encoding="utf-8"
   )
@@ -137,26 +135,33 @@ def print_catalog(lib: Library) -> None:
     print("(Catalog is empty)")
     return
   print(f"Total books: {len(books)}")
-  for title, status in list(books.items())[:10]:
+  for title, status in books.items():
     print(f"- {title}: {status}")
-  if len(books) > 10:
-    print(f"... ({len(books) - 10} more books)")
 
 
 if __name__ == "__main__":
   json_file = Path("initial_library.json")
 
-  # Dosya yoksa 100 kitaplık örnek bir JSON dosyası üretir
+  # Dosya yoksa 10 kitaplık örnek bir JSON dosyası üretir
   if not json_file.exists():
-    generate_sample_json(json_file, count=100)
+    generate_sample_json(json_file)
 
   initial_library = load_library_from_json(json_file)
   lib = Library(initial_library)
   print_catalog(lib)
 
-  run_borrow(lib, "  book001 ")
-  run_borrow(lib, "BOOK001")
-  run_return(lib, "book001")
-  run_add(lib, "NewBook101")
+  print("\nBorrow the book 'python101'")
+  run_borrow(lib, "  python101 ")
+
+  print("\nBorrow the book 'PYTHON101'")
+  run_borrow(lib, "PYTHON101")
+
+  print("\nReturn the book 'PYTHON101'")
+  run_return(lib, "python101")
+
+  print("\nAdd the book 'Linear Algebra'")
+  run_add(lib, "Linear Algebra")
+
+  print("\nRmove the book 'Book002'")
   run_remove(lib, "Book002")
   print_catalog(lib)
