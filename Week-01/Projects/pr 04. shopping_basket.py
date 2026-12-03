@@ -8,11 +8,13 @@ for i in range(1, 4):
     item = input(f"Voer product {i} in (apple, banana, bread, milk): ").strip().lower()
 
     # Controleer of het product bestaat in de dictionary
-    if item in products:
-        basket.append(item)
-        total_price += products[item]
-    else:
+    while item not in products:
         print(f"Warning: '{item}' does not exist in products.")
+        item = input(f"Voer product {i} in (apple, banana, bread, milk): ")
+    
+    basket.append(item)
+    total_price += products[item]
+           
 
 # Druk het winkelmandje en de totaalprijs af
 print("Your basket:", ", ".join(basket))
