@@ -127,6 +127,6 @@ def run_library_demo() -> None:
   quick_catalog = LibraryCatalog.from_title_list(["Clean Code", "Refactoring"])
   print_catalog_summary(quick_catalog)
 
+myBook = Book("12345678", "Mutlulugun zaferi")
 
-if __name__ == "__main__":
-  run_library_demo()
+run_library_demo()
