@@ -1,233 +1,172 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import Iterator
 
 
-class BookNotFoundError(KeyError):
-  """Raised when a requested ISBN does not exist in the catalog."""
+class CatalogError(Exception):
+    """Base error for catalog domain operations."""
 
 
-class NoCopiesAvailableError(ValueError):
-  """Raised when attempting to borrow a book with zero available copies."""
+class BookNotFoundError(CatalogError):
+    """Raised when a requested ISBN does not exist in the catalog."""
 
 
-class InvalidCatalogOperationError(ValueError):
-  """Raised when input data or a catalog state transition is invalid."""
+class InvalidCatalogOperationError(CatalogError):
+    """Raised when a catalog state transition violates domain invariants."""
 
 
 @dataclass
 class Book:
-  """Book entity with total and available copy tracking."""
+    isbn: str
+    title: str
+    author: str
+    total_copies: int
+    available_copies: int | None = None
 
-  isbn: str
-  title: str
-  author: str = "Unknown"
-  total_copies: int = 1
-  available_copies: int | None = None
+    def __post_init__(self) -> None:
+        self.isbn = self.isbn.strip()
+        self.title = self.title.strip()
+        self.author = self.author.strip()
 
-  def __post_init__(self) -> None:
-    self.isbn = self.isbn.strip()
-    self.title = self.title.strip()
-    self.author = self.author.strip() or "Unknown"
+        if not self.isbn:
+            raise InvalidCatalogOperationError("ISBN boş olamaz.")
+        if not self.title:
+            raise InvalidCatalogOperationError("Kitap adı boş olamaz.")
+        if not self.author:
+            raise InvalidCatalogOperationError("Yazar adı boş olamaz.")
+        if self.total_copies < 1:
+            raise InvalidCatalogOperationError("Toplam kopya sayısı en az 1 olmalıdır.")
 
-    if not self.title:
-      raise InvalidCatalogOperationError("Book title cannot be empty.")
-    if self.total_copies < 1:
-      raise InvalidCatalogOperationError("total_copies must be at least 1.")
-    if self.available_copies is None:
-      self.available_copies = self.total_copies
-    if not (0 <= self.available_copies <= self.total_copies):
-      raise InvalidCatalogOperationError(
-          "available_copies must be between 0 and total_copies."
-      )
+        if self.available_copies is None:
+            self.available_copies = self.total_copies
 
-  @property
-  def borrowed_copies(self) -> int:
-    return self.total_copies - self.available_copies
+        if self.available_copies < 0 or self.available_copies > self.total_copies:
+            raise InvalidCatalogOperationError(
+                "Mevcut kopya sayısı 0 ile toplam kopya sayısı arasında olmalıdır."
+            )
 
+    @property
+    def borrowed_copies(self) -> int:
+        return self.total_copies - self.available_copies
 
-class CatalogRepository(ABC):
-  """Abstract storage contract for catalog book records."""
+    def add_copies(self, count: int, title: str | None = None, author: str | None = None) -> None:
+        if count < 1:
+            raise InvalidCatalogOperationError("Eklenecek kopya sayısı en az 1 olmalıdır.")
+        self.total_copies += count
+        self.available_copies += count
+        if title and title.strip():
+            self.title = title.strip()
+        if author and author.strip():
+            self.author = author.strip()
 
-  @abstractmethod
-  def get(self, isbn: str) -> Book | None:
-    raise NotImplementedError
+    def borrow(self) -> None:
+        if self.available_copies <= 0:
+            raise InvalidCatalogOperationError("Ödünç verilebilecek müsait kopya yok.")
+        self.available_copies -= 1
 
-  @abstractmethod
-  def upsert(self, isbn: str, book: Book) -> None:
-    raise NotImplementedError
+    def return_copy(self) -> None:
+        if self.borrowed_copies <= 0:
+            raise InvalidCatalogOperationError("İade edilecek ödünç kopya yok.")
+        self.available_copies += 1
 
-  @abstractmethod
-  def delete(self, isbn: str) -> Book:
-    raise NotImplementedError
-
-  @abstractmethod
-  def list_all(self) -> list[Book]:
-    raise NotImplementedError
-
-  @abstractmethod
-  def count(self) -> int:
-    raise NotImplementedError
-
-
-class InMemoryCatalogRepository(CatalogRepository):
-  """Default dictionary-backed in-memory repository."""
-
-  def __init__(self, initial_books: dict[str, Book] | None = None) -> None:
-    self._books: dict[str, Book] = (
-        dict(initial_books) if initial_books else {}
-    )
-
-  def get(self, isbn: str) -> Book | None:
-    return self._books.get(isbn)
-
-  def upsert(self, isbn: str, book: Book) -> None:
-    self._books[isbn] = book
-
-  def delete(self, isbn: str) -> Book:
-    if isbn not in self._books:
-      raise BookNotFoundError(
-          f"Book with ISBN '{isbn}' does not exist in catalog."
-      )
-    return self._books.pop(isbn)
-
-  def list_all(self) -> list[Book]:
-    return list(self._books.values())
-
-  def count(self) -> int:
-    return len(self._books)
+    def remove_copy_or_book(self) -> tuple[str, bool]:
+        """
+        Returns (message, deleted_completely).
+        Blocks deletion if any copy is currently borrowed.
+        """
+        if self.borrowed_copies > 0:
+            raise InvalidCatalogOperationError(
+                "Ödünçte kopyası bulunan kitap silinemez veya azaltılamaz."
+            )
+        if self.total_copies > 1:
+            self.total_copies -= 1
+            self.available_copies -= 1
+            return (
+                f"'{self.title}' için 1 kopya azaltıldı (kalan: {self.total_copies}).",
+                False,
+            )
+        return (f"'{self.title}' katalogdan tamamen silindi.", True)
 
 
 class LibraryCatalog:
-  """Domain service managing books, borrowing, returns, and audit count."""
+    def __init__(self, books: list[Book] | None = None, repo: object | None = None) -> None:
+        self._books: dict[str, Book] = {}
+        self._repo = repo
+        self._memory_audit_count: int = 0
+        for book in books or []:
+            self._books[book.isbn] = book
 
-  def __init__(self, repository: CatalogRepository | None = None) -> None:
-    self._repo: CatalogRepository = repository or InMemoryCatalogRepository()
-    self.__audit_count: int = 0
+    def __contains__(self, isbn: object) -> bool:
+        if not isinstance(isbn, str):
+            return False
+        return isbn.strip() in self._books
 
-  @property
-  def total_books(self) -> int:
-    return self._repo.count()
+    def __getitem__(self, isbn: str) -> Book:
+        key = isbn.strip()
+        if key not in self._books:
+            raise BookNotFoundError(f"ISBN '{key}' bulunamadı.")
+        return self._books[key]
 
-  @property
-  def audit_count(self) -> int:
-    return self.__audit_count
+    def __setitem__(self, isbn: str, book: Book) -> None:
+        self._books[isbn.strip()] = book
 
-  @property
-  def total_available_copies(self) -> int:
-    return sum(book.available_copies for book in self._repo.list_all())
+    def __iter__(self) -> Iterator[Book]:
+        return iter(self._books.values())
 
-  @property
-  def total_borrowed_copies(self) -> int:
-    return sum(book.borrowed_copies for book in self._repo.list_all())
+    @property
+    def audit_count(self) -> int:
+        if self._repo is not None and hasattr(self._repo, "get_audit_count"):
+            return int(self._repo.get_audit_count())
+        return self._memory_audit_count
 
-  @staticmethod
-  def is_valid_isbn(isbn: str) -> bool:
-    return len(isbn.strip()) >= 4
+    @property
+    def total_books(self) -> int:
+        return len(self._books)
 
-  def _get_book_or_raise(self, isbn: str) -> Book:
-    book = self._repo.get(isbn)
-    if book is None:
-      raise BookNotFoundError(
-          f"Book with ISBN '{isbn}' does not exist in catalog."
-      )
-    return book
+    @property
+    def total_available_copies(self) -> int:
+        return sum(book.available_copies for book in self._books.values())
 
-  def __contains__(self, isbn: object) -> bool:
-    return isinstance(isbn, str) and self._repo.get(isbn) is not None
+    @property
+    def total_borrowed_copies(self) -> int:
+        return sum(book.borrowed_copies for book in self._books.values())
 
-  def __getitem__(self, isbn: str) -> Book:
-    return self._get_book_or_raise(isbn)
+    def list_books(self) -> list[Book]:
+        return list(self._books.values())
 
-  def __setitem__(self, isbn: str, book: Book) -> None:
-    clean_isbn = isbn.strip()
-    if not self.is_valid_isbn(clean_isbn):
-      raise InvalidCatalogOperationError(f"Invalid ISBN: '{isbn}'")
-    if book.isbn != clean_isbn:
-      book.isbn = clean_isbn
-    self._repo.upsert(clean_isbn, book)
-    self.__audit_count += 1
+    def upsert_book(self, isbn: str, title: str, author: str, copies: int) -> tuple[Book, bool]:
+        """Returns (book, created_new)."""
+        key = isbn.strip()
+        if key in self._books:
+            existing = self._books[key]
+            existing.add_copies(copies, title=title, author=author)
+            return existing, False
 
-  def __delitem__(self, isbn: str) -> None:
-    self._repo.delete(isbn)
-    self.__audit_count += 1
-
-  @classmethod
-  def from_title_list(cls, titles: list[str]) -> LibraryCatalog:
-    catalog = cls()
-    for index, title in enumerate(titles, start=1):
-      code = f"AUTO-{index:03d}"
-      catalog[code] = Book(isbn=code, title=title)
-    return catalog
-
-  def borrow_book(self, isbn: str) -> str:
-    book = self._get_book_or_raise(isbn)
-    if book.available_copies <= 0:
-      raise NoCopiesAvailableError(
-          f"Cannot borrow '{book.title}' ({isbn}): 0 available copies left "
-          f"(total: {book.total_copies})."
-      )
-    book.available_copies -= 1
-    self.__audit_count += 1
-    return (
-        f"Borrowed '{book.title}' ({isbn}). "
-        f"Remaining copies: {book.available_copies}/{book.total_copies}."
-    )
-
-  def return_book(self, isbn: str) -> str:
-    book = self._get_book_or_raise(isbn)
-    if book.available_copies >= book.total_copies:
-      raise InvalidCatalogOperationError(
-          f"Cannot return '{book.title}' ({isbn}): all {book.total_copies} "
-          "copies are already in the library."
-      )
-    book.available_copies += 1
-    self.__audit_count += 1
-    return (
-        f"Returned '{book.title}' ({isbn}). "
-        f"Available copies: {book.available_copies}/{book.total_copies}."
-    )
-
-  def list_books(self) -> list[Book]:
-    return self._repo.list_all()
-  
-  def remove_copy_or_book(self, isbn: str) -> str:
-    book = self._get_book_or_raise(isbn)
-
-    if book.borrowed_copies > 0:
-        raise ValueError(
-            f"Cannot remove copy for '{isbn}': {book.borrowed_copies} copy/copies currently borrowed."
+        created = Book(
+            isbn=key,
+            title=title,
+            author=author,
+            total_copies=copies,
+            available_copies=copies,
         )
+        self._books[key] = created
+        return created, True
 
-    if book.total_copies > 1:
-        book.total_copies -= 1
-        book.available_copies -= 1
-        if hasattr(self._repo, "save_book"):
-            self._repo.save_book(book)
-        elif hasattr(self._repo, "save"):
-            self._repo.save(book)
-        elif hasattr(self._repo, "add"):
-            self._repo.add(book)
-        return f"Removed 1 copy of '{isbn}'. Remaining copies: {book.total_copies}."
+    def borrow_book(self, isbn: str) -> Book:
+        book = self[isbn]
+        book.borrow()
+        return book
 
-    if hasattr(self._repo, "delete_by_isbn"):
-        self._repo.delete_by_isbn(isbn)
-    elif hasattr(self._repo, "delete"):
-        self._repo.delete(isbn)
-    elif hasattr(self._repo, "_books") and isbn in self._repo._books:
-        del self._repo._books[isbn]
-    return f"Removed last copy and deleted book '{isbn}'."
-  @property
-  def audit_count(self) -> int:
-    repo = getattr(self, "_repo", None)
-    if repo is not None and hasattr(repo, "get_audit_count"):
-        return repo.get_audit_count()
-    return getattr(self, "_audit_count", 0)
+    def return_book(self, isbn: str) -> Book:
+        book = self[isbn]
+        book.return_copy()
+        return book
 
-  def record_audit(self, step: int = 1) -> int:
-    repo = getattr(self, "_repo", None)
-    if repo is not None and hasattr(repo, "increment_audit_count"):
-        return repo.increment_audit_count(step)
-    self._audit_count = getattr(self, "_audit_count", 0) + step
-    return self._audit_count
+    def remove_copy_or_book(self, isbn: str) -> tuple[str, bool]:
+        key = isbn.strip()
+        book = self[key]
+        message, deleted = book.remove_copy_or_book()
+        if deleted:
+            del self._books[key]
+        return message, deleted

@@ -106,15 +106,23 @@ class SqliteCatalogRepository:
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT INTO books (isbn, title, author, total_copies, available_copies)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO books (isbn, title, author, total_copies, available_copies, borrowed_copies)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(isbn) DO UPDATE SET
                     title = excluded.title,
                     author = excluded.author,
                     total_copies = excluded.total_copies,
-                    available_copies = excluded.available_copies
+                    available_copies = excluded.available_copies,
+                    borrowed_copies = excluded.borrowed_copies
                 """,
-                (book.isbn, book.title, book.author, book.total_copies, book.available_copies),
+                (
+                    book.isbn,
+                    book.title,
+                    book.author,
+                    book.total_copies,
+                    book.available_copies,
+                    getattr(book, "borrowed_copies", book.total_copies - book.available_copies),
+                ),
             )
             conn.commit()
             

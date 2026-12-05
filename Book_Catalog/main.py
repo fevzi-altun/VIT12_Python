@@ -126,12 +126,18 @@ def health_check() -> dict[str, str]:
 @app.get("/summary", response_model=CatalogSummaryResponse)
 def get_summary(
     catalog: LibraryCatalog = Depends(get_catalog),
+    repo: SqliteCatalogRepository = Depends(get_repository),
 ) -> CatalogSummaryResponse:
+    audit_count = (
+        repo.get_audit_count()
+        if hasattr(repo, "get_audit_count")
+        else getattr(catalog, "audit_count", 0)
+    )
     return CatalogSummaryResponse(
         total_books=catalog.total_books,
         total_available_copies=catalog.total_available_copies,
         total_borrowed_copies=catalog.total_borrowed_copies,
-        audit_count=catalog.audit_count,
+        audit_count=audit_count,
     )
 
 
@@ -171,33 +177,53 @@ def upsert_book(
         )
         catalog[payload.isbn] = book
         repo.save_book(book)
+        if hasattr(repo, "increment_audit_count"):
+            repo.increment_audit_count()
         return _to_book_response(book)
     except InvalidCatalogOperationError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
 
-
-@app.post("/books/{isbn}/borrow", response_model=ActionResponse)
+@app.post("/books", status_code=status.HTTP_201_CREATED)
+def add_book(
+    payload: BookCreateRequest,  # sendeki istek modeli adı
+    catalog: LibraryCatalog = Depends(get_catalog),
+    repo: SqliteCatalogRepository = Depends(get_repository),
+):
+    try:
+        book = catalog.add_book(...)  # sendeki metod ve parametreler
+        if hasattr(repo, "save_book"):
+            repo.save_book(book)
+        if hasattr(repo, "increment_audit_count"):
+            repo.increment_audit_count()
+        return book
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+    
+@app.post("/books/{isbn}/borrow", status_code=status.HTTP_200_OK)
 def borrow_book(
     isbn: str,
     catalog: LibraryCatalog = Depends(get_catalog),
     repo: SqliteCatalogRepository = Depends(get_repository),
-) -> ActionResponse:
+):
     try:
-        message = catalog.borrow_book(isbn)
-        book = catalog[isbn]
-        repo.save_book(book)
-        return ActionResponse(message=message, book=_to_book_response(book))
+        book = catalog.borrow_book(isbn)
+        if hasattr(repo, "save_book"):
+            repo.save_book(book)
+        if hasattr(repo, "increment_audit_count"):
+            repo.increment_audit_count()
+        return _to_book_response(book)  # veya sendeki dönüş ifadesi
     except BookNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
         ) from exc
-    except NoCopiesAvailableError as exc:
+    except (InvalidCatalogOperationError, ValueError) as exc:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
-
 
 @app.post("/books/{isbn}/return", response_model=ActionResponse)
 def return_book(
@@ -232,6 +258,8 @@ def delete_book(
             repo.save_book(catalog[isbn])
         elif hasattr(repo, "delete_by_isbn"):
             repo.delete_by_isbn(isbn)
+        if hasattr(repo, "increment_audit_count"):
+            repo.increment_audit_count()
         return {"message": message}
     except BookNotFoundError as exc:
         raise HTTPException(
