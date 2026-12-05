@@ -27,3 +27,15 @@ class OrderResponse(BaseModel):
     status: str
     total_cents: int
     created_at: datetime
+
+class OrderSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    total_cents: int
+    created_at: datetime
+
+
+class OrderListResponse(BaseModel):
+    orders: list[OrderSummary]

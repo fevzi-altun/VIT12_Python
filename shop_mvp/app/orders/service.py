@@ -5,6 +5,35 @@ import json
 import psycopg
 from psycopg.rows import dict_row
 
+from app.auth.schemas import AuthenticatedUser, UserRole
+
+
+def list_orders(
+    conn: psycopg.Connection,
+    current_user: AuthenticatedUser,
+) -> list[dict]:
+    """Return all orders for ADMIN or only orders owned by a CUSTOMER."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        if current_user.role == UserRole.ADMIN:
+            rows = cur.execute(
+                """
+                SELECT id, user_id, total_cents, created_at
+                FROM orders
+                ORDER BY id DESC
+                """
+            ).fetchall()
+        else:
+            rows = cur.execute(
+                """
+                SELECT id, user_id, total_cents, created_at
+                FROM orders
+                WHERE user_id = %s
+                ORDER BY id DESC
+                """,
+                (current_user.id,),
+            ).fetchall()
+
+    return [dict(row) for row in rows]
 
 class OrderError(Exception):
     """Base exception for all order-related domain and input validation errors."""

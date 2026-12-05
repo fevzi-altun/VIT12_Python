@@ -7,8 +7,9 @@ import psycopg
 from psycopg.rows import dict_row
 
 from app.auth.schemas import AuthenticatedUser, UserRole
-from app.auth.security import decode_access_token
+from app.auth.security import TokenError, TokenPayload, decode_access_token
 from app.db import get_db
+
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
@@ -25,32 +26,41 @@ def get_current_user(
     )
 
     try:
-        payload = decode_access_token(token)
-        sub = payload.get("sub")
-        if not isinstance(sub, int):
-            raise credentials_exception
-    except ValueError as exc:
+        payload: TokenPayload = decode_access_token(token)
+        user_id: int = int(payload.sub)
+    except (TokenError, ValueError, TypeError) as exc:
         raise credentials_exception from exc
 
     with conn.cursor(row_factory=dict_row) as cur:
         row = cur.execute(
-            "SELECT id, email, role FROM users WHERE id = %s",
-            (sub,),
+            """
+            SELECT id, email, role
+            FROM users
+            WHERE id = %s
+            """,
+            (user_id,),
         ).fetchone()
 
     if row is None:
         raise credentials_exception
 
-    try:
-        role = UserRole(row["role"])
-    except ValueError as exc:
-        raise credentials_exception from exc
-
     return AuthenticatedUser(
-        id=row["id"],
-        email=row["email"],
-        role=role,
+        id=int(row["id"]),
+        email=str(row["email"]),
+        role=UserRole(str(row["role"])),
     )
+
+
+def require_admin(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> AuthenticatedUser:
+    """Ensure the authenticated user has ADMIN privileges."""
+    if current_user.role != UserRole.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges required.",
+        )
+    return current_user
 
 
 def require_roles(*allowed_roles: UserRole) -> Callable[[AuthenticatedUser], AuthenticatedUser]:

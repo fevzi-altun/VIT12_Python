@@ -4,17 +4,37 @@ from fastapi import APIRouter, Depends, HTTPException, status
 import psycopg
 
 from app.auth.dependencies import require_any_authenticated
+from app.auth.dependencies import get_current_user
 from app.auth.schemas import AuthenticatedUser
 from app.db import get_db
-from app.orders.schemas import CreateOrderRequest, OrderResponse
+
+from app.orders.schemas import (
+    CreateOrderRequest, 
+    OrderResponse,
+    OrderListResponse,
+)
 from app.orders.service import (
     InsufficientStockError,
     OrderError,
     OrderItemInput,
     ProductNotFoundError,
     create_order,
+    list_orders,
 )
 
+router = APIRouter(prefix="/orders", tags=["orders"])
+
+@router.get(
+    "",
+    response_model=OrderListResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_orders(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    conn: psycopg.Connection = Depends(get_db),
+) -> OrderListResponse:
+    rows = list_orders(conn, current_user)
+    return OrderListResponse(orders=rows)
 router = APIRouter(prefix="/orders", tags=["orders"])
 
 
