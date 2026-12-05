@@ -1,6 +1,7 @@
 from fastapi import Depends, FastAPI, HTTPException, status
 from pydantic import BaseModel, Field
-
+from pathlib import Path
+from fastapi.responses import FileResponse
 from catalog_core import (
     Book,
     BookNotFoundError,
@@ -9,6 +10,8 @@ from catalog_core import (
     NoCopiesAvailableError,
 )
 from sqlite_repository import SqliteCatalogRepository
+
+
 
 app = FastAPI(
     title="LibraryCatalog API",
@@ -110,7 +113,12 @@ def _to_book_response(book: Book) -> BookResponse:
 
 
 # --- Endpoints ---
+BASE_DIR = Path(__file__).resolve().parent
 
+
+@app.get("/", include_in_schema=False)
+def read_index() -> FileResponse:
+    return FileResponse(BASE_DIR / "static" / "index.html")
 
 @app.get("/health")
 def health_check() -> dict[str, str]:

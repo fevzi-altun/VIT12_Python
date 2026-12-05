@@ -191,3 +191,23 @@ class LibraryCatalog:
 
   def list_books(self) -> list[Book]:
     return self._repo.list_all()
+  
+  def remove_copy_or_book(self, isbn: str) -> str:
+    book = self.get_book(isbn)  # Yoksa uygun domain hatasını fırlatır
+
+    if book.borrowed_copies > 0:
+        raise ValueError(
+            f"Cannot remove copy for '{isbn}': {book.borrowed_copies} copy/copies currently borrowed."
+        )
+
+    if book.total_copies > 1:
+        book.total_copies -= 1
+        book.available_copies -= 1
+        self._repo.save_book(book)
+        self._record_audit("remove_copy", isbn)
+        return f"Removed 1 copy of '{isbn}'. Remaining copies: {book.total_copies}."
+
+    # total_copies == 1 ise kaydı tamamen sil
+    self._repo.delete_by_isbn(isbn)
+    self._record_audit("delete_book", isbn)
+    return f"Removed last copy and deleted book '{isbn}'."
