@@ -192,7 +192,7 @@ class LibraryCatalog:
   def list_books(self) -> list[Book]:
     return self._repo.list_all()
   
-  def remove_copy_or_book(self, isbn: str) -> str:
+ def remove_copy_or_book(self, isbn: str) -> str:
     book = self._get_book_or_raise(isbn)
 
     if book.borrowed_copies > 0:
@@ -203,11 +203,18 @@ class LibraryCatalog:
     if book.total_copies > 1:
         book.total_copies -= 1
         book.available_copies -= 1
-        self._repo.save_book(book)
+        if hasattr(self._repo, "save_book"):
+            self._repo.save_book(book)
+        elif hasattr(self._repo, "save"):
+            self._repo.save(book)
+        elif hasattr(self._repo, "add"):
+            self._repo.add(book)
         return f"Removed 1 copy of '{isbn}'. Remaining copies: {book.total_copies}."
 
     if hasattr(self._repo, "delete_by_isbn"):
         self._repo.delete_by_isbn(isbn)
     elif hasattr(self._repo, "delete"):
         self._repo.delete(isbn)
+    elif hasattr(self._repo, "_books") and isbn in self._repo._books:
+        del self._repo._books[isbn]
     return f"Removed last copy and deleted book '{isbn}'."
