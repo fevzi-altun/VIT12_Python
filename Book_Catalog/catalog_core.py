@@ -192,7 +192,7 @@ class LibraryCatalog:
   def list_books(self) -> list[Book]:
     return self._repo.list_all()
   
- def remove_copy_or_book(self, isbn: str) -> str:
+  def remove_copy_or_book(self, isbn: str) -> str:
     book = self._get_book_or_raise(isbn)
 
     if book.borrowed_copies > 0:

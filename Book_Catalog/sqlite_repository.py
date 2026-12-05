@@ -50,7 +50,13 @@ class SqliteCatalogRepository:
                     author TEXT NOT NULL,
                     total_copies INTEGER NOT NULL,
                     available_copies INTEGER NOT NULL
-                )
+                );
+
+                CREATE TABLE IF NOT EXISTS audit_state (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    audit_count INTEGER NOT NULL DEFAULT 0
+                );
+                INSERT OR IGNORE INTO audit_state (id, audit_count) VALUES (1, 0);
                 """
             )
             conn.commit()
@@ -108,3 +114,21 @@ class SqliteCatalogRepository:
             cursor = conn.execute("DELETE FROM books WHERE isbn = ?", (isbn,))
             conn.commit()
             return cursor.rowcount > 0
+    def get_audit_count(self) -> int:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT audit_count FROM audit_state WHERE id = 1"
+            ).fetchone()
+            return int(row[0]) if row is not None else 0
+
+    def increment_audit_count(self, step: int = 1) -> int:
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE audit_state SET audit_count = audit_count + ? WHERE id = 1",
+                (step,),
+            )
+            conn.commit()
+            row = conn.execute(
+                "SELECT audit_count FROM audit_state WHERE id = 1"
+            ).fetchone()
+            return int(row[0]) if row is not None else 0

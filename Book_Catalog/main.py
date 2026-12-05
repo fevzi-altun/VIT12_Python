@@ -226,9 +226,14 @@ def return_book(
 def delete_book(
     isbn: str,
     catalog: LibraryCatalog = Depends(get_catalog),
+    repo: SqliteCatalogRepository = Depends(get_repository),
 ) -> dict[str, str]:
     try:
         message = catalog.remove_copy_or_book(isbn)
+        if isbn in catalog:
+            repo.save_book(catalog[isbn])
+        elif hasattr(repo, "delete_by_isbn"):
+            repo.delete_by_isbn(isbn)
         return {"message": message}
     except BookNotFoundError as exc:
         raise HTTPException(
