@@ -109,3 +109,8 @@ class SqliteCatalogRepository:
                 (book.isbn, book.title, book.author, book.total_copies, book.available_copies),
             )
             conn.commit()
+            
+    def delete_by_isbn(self, isbn: str) -> None:
+        with self._connect() as conn:
+            conn.execute("DELETE FROM books WHERE isbn = ?", (isbn,))
+            conn.commit()
