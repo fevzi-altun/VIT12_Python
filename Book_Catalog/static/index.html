@@ -280,7 +280,7 @@
       if (!confirm(`${isbn} kodlu kitabı silmek istediğinize emin misiniz?`)) return;
       try {
         await apiRequest(`/books/${encodeURIComponent(isbn)}`, { method: "DELETE" });
-        showMessage(`${isbn} silindi.`);
+        showMessage(`${isbn} işlendi.`);
         await refreshAll();
       } catch (err) {
         showMessage(err.message, true);
