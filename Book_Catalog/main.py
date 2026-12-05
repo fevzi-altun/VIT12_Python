@@ -28,8 +28,6 @@ class BookCreateRequest(BaseModel):
     title: str = Field(..., min_length=1, description="Book title")
     author: str = Field(default="Unknown", description="Book author")
     total_copies: int = Field(default=1, ge=1, description="Total number of copies")
-
-
 class BookResponse(BaseModel):
     isbn: str
     title: str

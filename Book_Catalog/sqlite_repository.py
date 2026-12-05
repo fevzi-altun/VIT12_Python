@@ -2,6 +2,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import sqlite3
+
 from urllib.parse import unquote, urlparse
 
 from catalog_core import Book
@@ -50,15 +51,23 @@ class SqliteCatalogRepository:
                     author TEXT NOT NULL,
                     total_copies INTEGER NOT NULL,
                     available_copies INTEGER NOT NULL
-                );
-
+                )
+                """
+            )
+            conn.execute(
+                """
                 CREATE TABLE IF NOT EXISTS audit_state (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     audit_count INTEGER NOT NULL DEFAULT 0
-                );
-                INSERT OR IGNORE INTO audit_state (id, audit_count) VALUES (1, 0);
+                )
                 """
             )
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO audit_state (id, audit_count)
+                VALUES (1, 0)
+                """
+)
             conn.commit()
 
     def list_books(self) -> list[Book]:
