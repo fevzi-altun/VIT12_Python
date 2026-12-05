@@ -7,20 +7,20 @@ from psycopg.rows import dict_row
 
 
 class OrderError(Exception):
-    """Base exception for order domain and validation errors."""
+    """Base exception for all order-related domain and input validation errors."""
 
 
 class ProductNotFoundError(OrderError):
-    """Raised when a product does not exist or is inactive."""
+    """Raised when a requested product does not exist in the catalog or is marked inactive."""
 
 
 class InsufficientStockError(OrderError):
-    """Raised when available stock is lower than the requested quantity."""
+    """Raised when a product does not have enough available stock to fulfill the request."""
 
 
 @dataclass(frozen=True)
 class OrderItemInput:
-    """Input payload for a single line item in an order request."""
+    """Immutable value object representing a single product and quantity in an order request."""
 
     product_id: int
     quantity: int
@@ -31,11 +31,23 @@ def create_order(
     user_id: int,
     items: list[OrderItemInput],
 ) -> dict:
-    """Create an order atomically with row-level stock locking, price snapshots, and audit logging."""
+    """Create a new order inside a single atomic PostgreSQL transaction.
+
+    Responsibilities:
+    1. Validate that the order is non-empty and every item quantity is positive.
+    2. Merge duplicate product IDs so each product is evaluated and locked once.
+    3. Lock matching product rows in ascending ID order (`FOR UPDATE`) to prevent
+       race conditions on stock and avoid deadlocks across concurrent orders.
+    4. Verify each product is active and has sufficient stock, then snapshot the
+       current database price (`unit_price_cents`) for each line item.
+    5. Insert the order and order items, decrement product stock, and write an
+       audit log entry; roll back everything if any step raises an error.
+    """
+    # Reject empty order payloads early before opening a database transaction.
     if not items:
         raise OrderError("Order must contain at least one item.")
 
-    # Merge duplicate product IDs and lock rows in deterministic ID order to avoid deadlocks.
+    # Aggregate quantities per product_id and validate positive item counts.
     merged_quantities: dict[int, int] = {}
     for item in items:
         if item.quantity <= 0:
@@ -44,11 +56,14 @@ def create_order(
             merged_quantities.get(item.product_id, 0) + item.quantity
         )
 
+    # Sort product IDs so concurrent transactions always acquire row locks in the same order.
     sorted_product_ids = sorted(merged_quantities.keys())
 
+    # Execute all reads, stock checks, writes, and audit logging atomically.
     with conn.transaction():
         cur = conn.cursor(row_factory=dict_row)
 
+        # Lock target product rows until commit/rollback so concurrent orders cannot oversell.
         products = cur.execute(
             """
             SELECT id, sku, name, price_cents, stock_quantity, is_active
@@ -65,6 +80,7 @@ def create_order(
         total_cents = 0
         prepared_items: list[tuple[int, int, int, int]] = []
 
+        # Validate availability and stock for every requested product and compute price snapshots.
         for product_id in sorted_product_ids:
             requested_qty = merged_quantities[product_id]
             product = products_by_id.get(product_id)
@@ -80,6 +96,7 @@ def create_order(
                     f"requested={requested_qty}, available={product['stock_quantity']}"
                 )
 
+            # Use the current authoritative price from the database, never client-supplied prices.
             unit_price_cents = product["price_cents"]
             line_total_cents = unit_price_cents * requested_qty
             total_cents += line_total_cents
@@ -88,6 +105,7 @@ def create_order(
                 (product_id, requested_qty, unit_price_cents, line_total_cents)
             )
 
+        # Create the parent order record with initial 'CREATED' status and computed total.
         order_row = cur.execute(
             """
             INSERT INTO orders (user_id, status, total_cents)
@@ -102,6 +120,7 @@ def create_order(
 
         order_id = order_row["id"]
 
+        # Persist immutable line-item price snapshots and deduct stock from each product.
         for product_id, qty, unit_price, line_total in prepared_items:
             cur.execute(
                 """
@@ -123,6 +142,7 @@ def create_order(
                 (qty, product_id),
             )
 
+        # Build structured JSON payload capturing the order summary and item snapshots.
         audit_details = json.dumps(
             {
                 "order_id": order_id,
@@ -139,6 +159,7 @@ def create_order(
             }
         )
 
+        # Record the order creation event in audit_logs within the same transaction.
         cur.execute(
             """
             INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details)
