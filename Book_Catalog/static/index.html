@@ -3,195 +3,291 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kitap Kataloğu</title>
+  <title>Book Catalog</title>
   <style>
     :root {
-      --bg: #f8fafc;
+      --bg: #f5f7fa;
       --card: #ffffff;
-      --text: #0f172a;
+      --text: #1e293b;
       --muted: #64748b;
       --border: #e2e8f0;
       --primary: #2563eb;
       --primary-hover: #1d4ed8;
-      --success: #16a34a;
-      --warning: #d97706;
       --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --success-bg: #ecfdf5;
+      --success-text: #065f46;
+      --error-bg: #fef2f2;
+      --error-text: #991b1b;
     }
-    * { box-sizing: border-box; }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
+      padding: 24px;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
     }
+
     .container {
-      max-width: 1000px;
-      margin: 2rem auto;
-      padding: 0 1rem;
+      max-width: 1040px;
+      margin: 0 auto;
     }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 1.5rem;
+
+    h1 {
+      margin: 0 0 20px;
+      font-size: 1.6rem;
     }
-    header h1 { margin: 0; font-size: 1.6rem; }
-    header a {
-      color: var(--primary);
-      text-decoration: none;
-      font-size: 0.9rem;
-      font-weight: 500;
-    }
+
     .summary-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 1rem;
-      margin-bottom: 1.5rem;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
     }
-    .stat-card {
+
+    .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 1rem 1.25rem;
+      padding: 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
-    .stat-card .label { font-size: 0.85rem; color: var(--muted); }
-    .stat-card .value { font-size: 1.6rem; font-weight: 700; margin-top: 0.25rem; }
-    .panel {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1.25rem;
-      margin-bottom: 1.5rem;
+
+    .stat-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 4px;
     }
-    .panel h2 { margin: 0 0 1rem; font-size: 1.15rem; }
-    form.add-form {
+
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+    }
+
+    .form-grid {
       display: grid;
-      grid-template-columns: 1fr 2fr 1.5fr 110px auto;
-      gap: 0.75rem;
+      grid-template-columns: 1.2fr 1.6fr 1.4fr 0.8fr auto;
+      gap: 10px;
+      align-items: end;
     }
-    @media (max-width: 760px) {
-      form.add-form { grid-template-columns: 1fr; }
+
+    @media (max-width: 820px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
     }
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
     input {
-      padding: 0.6rem 0.75rem;
+      width: 100%;
+      padding: 9px 11px;
       border: 1px solid var(--border);
       border-radius: 7px;
       font-size: 0.95rem;
+      background: #fff;
+      color: var(--text);
     }
+
     button {
-      padding: 0.55rem 0.9rem;
+      padding: 9px 14px;
       border: none;
       border-radius: 7px;
       font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
-      color: #fff;
       background: var(--primary);
+      color: #fff;
+      transition: background 0.15s ease;
     }
-    button:hover { background: var(--primary-hover); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-borrow { background: var(--warning); }
-    .btn-return { background: var(--success); }
-    .btn-delete { background: var(--danger); }
-    .actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+    button:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.secondary {
+      background: #e2e8f0;
+      color: var(--text);
+    }
+
+    button.secondary:hover:not(:disabled) {
+      background: #cbd5e1;
+    }
+
+    button.danger {
+      background: var(--danger);
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: var(--danger-hover);
+    }
+
+    #banner {
+      margin: 16px 0;
+      padding: 12px 14px;
+      border-radius: 8px;
+      display: none;
+      font-size: 0.92rem;
+    }
+
+    #banner.info {
+      display: block;
+      background: var(--success-bg);
+      color: var(--success-text);
+      border: 1px solid #a7f3d0;
+    }
+
+    #banner.error {
+      display: block;
+      background: var(--error-bg);
+      color: var(--error-text);
+      border: 1px solid #fecaca;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 20px;
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.95rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
     }
+
     th, td {
+      padding: 11px 12px;
       text-align: left;
-      padding: 0.75rem 0.5rem;
       border-bottom: 1px solid var(--border);
+      font-size: 0.92rem;
     }
-    th { color: var(--muted); font-weight: 600; font-size: 0.85rem; }
-    .badge {
-      display: inline-block;
-      padding: 0.2rem 0.55rem;
-      border-radius: 999px;
-      font-size: 0.8rem;
+
+    th {
+      background: #f8fafc;
+      color: var(--muted);
       font-weight: 600;
-      background: #e2e8f0;
     }
-    .badge.ok { background: #dcfce7; color: #166534; }
-    .badge.empty { background: #fee2e2; color: #991b1b; }
-    #status-bar {
-      margin-bottom: 1rem;
-      padding: 0.75rem 1rem;
-      border-radius: 8px;
-      display: none;
-      font-size: 0.9rem;
+
+    tr:last-child td {
+      border-bottom: none;
     }
-    #status-bar.info { display: block; background: #dbeafe; color: #1e40af; }
-    #status-bar.error { display: block; background: #fee2e2; color: #991b1b; }
+
+    .actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .actions button {
+      padding: 6px 10px;
+      font-size: 0.82rem;
+    }
   </style>
 </head>
 <body>
   <div class="container">
-    <header>
-      <h1>LibraryCatalog</h1>
-      <a href="/docs" target="_blank">API Dokümantasyonu (/docs) →</a>
-    </header>
+    <h1>Book Catalog</h1>
 
-    <div id="status-bar"></div>
-
-    <section class="summary-grid">
-      <div class="stat-card">
-        <div class="label">Toplam Kitap Çeşidi</div>
-        <div class="value" id="stat-books">-</div>
+    <section class="summary-grid" aria-label="Katalog Özeti">
+      <div class="card">
+        <div class="stat-label">Toplam Kitap Çeşidi</div>
+        <div class="stat-value" id="total-books">0</div>
       </div>
-      <div class="stat-card">
-        <div class="label">Mevcut Kopya</div>
-        <div class="value" id="stat-available">-</div>
+      <div class="card">
+        <div class="stat-label">Müsait Kopya</div>
+        <div class="stat-value" id="total-available">0</div>
       </div>
-      <div class="stat-card">
-        <div class="label">Ödünç Verilen</div>
-        <div class="value" id="stat-borrowed">-</div>
+      <div class="card">
+        <div class="stat-label">Ödünçte Kopya</div>
+        <div class="stat-value" id="total-borrowed">0</div>
       </div>
-      <div class="stat-card">
-        <div class="label">İşlem Kaydı (Audit)</div>
-        <div class="value" id="stat-audit">-</div>
+      <div class="card">
+        <div class="stat-label">Audit Count</div>
+        <div class="stat-value" id="audit-count">0</div>
       </div>
     </section>
 
-    <section class="panel">
-      <h2>Yeni Kitap Ekle / Güncelle</h2>
-      <form class="add-form" id="book-form">
-        <input type="text" id="isbn" placeholder="ISBN (örn. B103)" minlength="4" required />
-        <input type="text" id="title" placeholder="Kitap Adı" required />
-        <input type="text" id="author" placeholder="Yazar" />
-        <input type="number" id="total_copies" value="1" min="1" required />
-        <button type="submit">Kaydet</button>
+    <section class="card" aria-label="Kitap Ekle veya Kopya Artır">
+      <form id="book-form" class="form-grid">
+        <div>
+          <label for="isbn">ISBN</label>
+          <input id="isbn" name="isbn" type="text" placeholder="978-0132350884" required />
+        </div>
+        <div>
+          <label for="title">Kitap Adı</label>
+          <input id="title" name="title" type="text" placeholder="Clean Code" required />
+        </div>
+        <div>
+          <label for="author">Yazar</label>
+          <input id="author" name="author" type="text" placeholder="Robert C. Martin" required />
+        </div>
+        <div>
+          <label for="total_copies">Adet</label>
+          <input id="total_copies" name="total_copies" type="number" min="1" value="1" required />
+        </div>
+        <div>
+          <button type="submit" id="submit-btn">Ekle / Artır</button>
+        </div>
       </form>
     </section>
 
-    <section class="panel">
-      <h2>Katalogdaki Kitaplar</h2>
+    <div id="banner" role="status" aria-live="polite"></div>
+
+    <div class="table-wrap">
       <table>
         <thead>
           <tr>
             <th>ISBN</th>
-            <th>Başlık</th>
+            <th>Kitap Adı</th>
             <th>Yazar</th>
-            <th>Durum (Mevcut / Toplam)</th>
+            <th>Toplam</th>
+            <th>Müsait</th>
+            <th>Ödünçte</th>
             <th>İşlemler</th>
           </tr>
         </thead>
         <tbody id="books-tbody">
-          <tr><td colspan="5">Yükleniyor...</td></tr>
+          <tr>
+            <td colspan="7">Yükleniyor...</td>
+          </tr>
         </tbody>
       </table>
-    </section>
+    </div>
   </div>
 
   <script>
-    const statusBar = document.getElementById("status-bar");
+    const bannerEl = document.getElementById("banner");
+    const tbodyEl = document.getElementById("books-tbody");
+    const formEl = document.getElementById("book-form");
+    const submitBtn = document.getElementById("submit-btn");
 
-    function showMessage(text, isError = false) {
-      statusBar.textContent = text;
-      statusBar.className = isError ? "error" : "info";
-      setTimeout(() => { statusBar.style.display = "none"; statusBar.className = ""; }, 4000);
+    function showBanner(message, type = "info") {
+      bannerEl.textContent = message;
+      bannerEl.className = type;
+    }
+
+    function clearBanner() {
+      bannerEl.textContent = "";
+      bannerEl.className = "";
     }
 
     async function apiRequest(url, options = {}) {
@@ -199,95 +295,152 @@
         headers: { "Content-Type": "application/json" },
         ...options,
       });
-      if (response.status === 204) return null;
-      const data = await response.json();
+
+      const contentType = response.headers.get("content-type") || "";
+      const payload = contentType.includes("application/json")
+        ? await response.json()
+        : null;
+
       if (!response.ok) {
-        throw new Error(data.detail || "İşlem başarısız oldu.");
+        const detail = payload && payload.detail
+          ? payload.detail
+          : `İstek başarısız oldu (HTTP ${response.status}).`;
+        throw new Error(detail);
       }
-      return data;
+
+      return payload;
+    }
+
+    async function loadSummary() {
+      const summary = await apiRequest("/summary");
+      document.getElementById("total-books").textContent = summary.total_books;
+      document.getElementById("total-available").textContent = summary.total_available_copies;
+      document.getElementById("total-borrowed").textContent = summary.total_borrowed_copies;
+      document.getElementById("audit-count").textContent = summary.audit_count;
+    }
+
+    function renderBooks(books) {
+      if (!books.length) {
+        tbodyEl.innerHTML = `<tr><td colspan="7">Katalogda kitap bulunmuyor.</td></tr>`;
+        return;
+      }
+
+      tbodyEl.innerHTML = books.map((book) => {
+        const encodedIsbn = encodeURIComponent(book.isbn);
+        const borrowDisabled = book.available_copies <= 0 ? "disabled" : "";
+        const returnDisabled = book.borrowed_copies <= 0 ? "disabled" : "";
+        const deleteDisabled = book.borrowed_copies > 0 ? "disabled" : "";
+
+        return `
+          <tr>
+            <td>${escapeHtml(book.isbn)}</td>
+            <td>${escapeHtml(book.title)}</td>
+            <td>${escapeHtml(book.author)}</td>
+            <td>${book.total_copies}</td>
+            <td>${book.available_copies}</td>
+            <td>${book.borrowed_copies}</td>
+            <td>
+              <div class="actions">
+                <button type="button" ${borrowDisabled} onclick="handleBorrow('${encodedIsbn}')">Ödünç Al</button>
+                <button type="button" class="secondary" ${returnDisabled} onclick="handleReturn('${encodedIsbn}')">İade Et</button>
+                <button type="button" class="danger" ${deleteDisabled} onclick="handleDelete('${encodedIsbn}')">Sil / Azalt</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    async function loadBooks() {
+      const books = await apiRequest("/books");
+      renderBooks(books);
     }
 
     async function refreshAll() {
-      try {
-        const [summary, books] = await Promise.all([
-          apiRequest("/summary"),
-          apiRequest("/books"),
-        ]);
-
-        document.getElementById("stat-books").textContent = summary.total_books;
-        document.getElementById("stat-available").textContent = summary.total_available_copies;
-        document.getElementById("stat-borrowed").textContent = summary.total_borrowed_copies;
-        document.getElementById("stat-audit").textContent = summary.audit_count;
-
-        const tbody = document.getElementById("books-tbody");
-        if (!books.length) {
-          tbody.innerHTML = '<tr><td colspan="5">Henüz katalogda kitap yok.</td></tr>';
-          return;
-        }
-
-        tbody.innerHTML = books.map(book => `
-          <tr>
-            <td><strong>${book.isbn}</strong></td>
-            <td>${book.title}</td>
-            <td>${book.author}</td>
-            <td>
-              <span class="badge ${book.available_copies > 0 ? "ok" : "empty"}">
-                ${book.available_copies} / ${book.total_copies}
-              </span>
-            </td>
-            <td class="actions">
-              <button class="btn-borrow" onclick="bookAction('${book.isbn}', 'borrow')" ${book.available_copies === 0 ? "disabled" : ""}>Ödünç Al</button>
-              <button class="btn-return" onclick="bookAction('${book.isbn}', 'return')" ${book.borrowed_copies === 0 ? "disabled" : ""}>İade Et</button>
-              <button class="btn-delete" onclick="deleteBook('${book.isbn}')">Sil</button>
-            </td>
-          </tr>
-        `).join("");
-      } catch (err) {
-        showMessage(err.message, true);
-      }
+      await Promise.all([loadBooks(), loadSummary()]);
     }
 
-    document.getElementById("book-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const payload = {
-        isbn: document.getElementById("isbn").value.trim(),
-        title: document.getElementById("title").value.trim(),
-        author: document.getElementById("author").value.trim() || "Unknown",
-        total_copies: Number(document.getElementById("total_copies").value),
-      };
+    formEl.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      clearBanner();
+
+      const isbn = document.getElementById("isbn").value.trim();
+      const title = document.getElementById("title").value.trim();
+      const author = document.getElementById("author").value.trim();
+      const totalCopies = Number.parseInt(document.getElementById("total_copies").value, 10);
+
+      submitBtn.disabled = true;
       try {
-        await apiRequest("/books", { method: "POST", body: JSON.stringify(payload) });
-        e.target.reset();
-        document.getElementById("total_copies").value = 1;
-        showMessage(`"${payload.title}" kaydedildi.`);
+        const book = await apiRequest("/books", {
+          method: "POST",
+          body: JSON.stringify({
+            isbn,
+            title,
+            author,
+            total_copies: totalCopies,
+          }),
+        });
         await refreshAll();
+        showBanner(`"${book.title}" kaydedildi/güncellendi (Toplam: ${book.total_copies}, Müsait: ${book.available_copies}).`);
+        formEl.reset();
+        document.getElementById("total_copies").value = "1";
       } catch (err) {
-        showMessage(err.message, true);
+        showBanner(err.message, "error");
+      } finally {
+        submitBtn.disabled = false;
       }
     });
 
-    async function bookAction(isbn, action) {
+    window.handleBorrow = async function (encodedIsbn) {
+      clearBanner();
       try {
-        const res = await apiRequest(`/books/${encodeURIComponent(isbn)}/${action}`, { method: "POST" });
-        showMessage(res.message);
+        const book = await apiRequest(`/books/${encodedIsbn}/borrow`, { method: "POST" });
+        await refreshAll();
+        showBanner(`"${book.title}" için 1 kopya ödünç verildi.`);
+      } catch (err) {
+        showBanner(err.message, "error");
+      }
+    };
+
+    window.handleReturn = async function (encodedIsbn) {
+      clearBanner();
+      try {
+        const book = await apiRequest(`/books/${encodedIsbn}/return`, { method: "POST" });
+        await refreshAll();
+        showBanner(`"${book.title}" için 1 kopya iade alındı.`);
+      } catch (err) {
+        showBanner(err.message, "error");
+      }
+    };
+
+    window.handleDelete = async function (encodedIsbn) {
+      clearBanner();
+      try {
+        const res = await apiRequest(`/books/${encodedIsbn}`, { method: "DELETE" });
+        await refreshAll();
+        showBanner(res.message || "İşlem tamamlandı.");
+      } catch (err) {
+        showBanner(err.message, "error");
+      }
+    };
+
+    (async function init() {
+      try {
         await refreshAll();
       } catch (err) {
-        showMessage(err.message, true);
+        tbodyEl.innerHTML = `<tr><td colspan="7">Veriler yüklenemedi.</td></tr>`;
+        showBanner(err.message, "error");
       }
-    }
-
-    async function deleteBook(isbn) {
-      if (!confirm(`${isbn} kodlu kitabı silmek istediğinize emin misiniz?`)) return;
-      try {
-        await apiRequest(`/books/${encodeURIComponent(isbn)}`, { method: "DELETE" });
-        showMessage(`${isbn} işlendi.`);
-        await refreshAll();
-      } catch (err) {
-        showMessage(err.message, true);
-      }
-    }
-
-    refreshAll();
+    })();
   </script>
 </body>
 </html>

@@ -67,9 +67,11 @@ def get_catalog(
     return LibraryCatalog(books=repo.list_books(), repo=repo)
 
 
+BASE_DIR = Path(__file__).resolve().parent
+
 @app.get("/", response_class=HTMLResponse)
 def index() -> HTMLResponse:
-    html_path = Path("index.html")
+    html_path = BASE_DIR / "static" / "index.html"
     if html_path.exists():
         return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
     return HTMLResponse(content="<h1>Book Catalog API çalışıyor</h1>")
