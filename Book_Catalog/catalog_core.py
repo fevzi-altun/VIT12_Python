@@ -218,3 +218,13 @@ class LibraryCatalog:
     elif hasattr(self._repo, "_books") and isbn in self._repo._books:
         del self._repo._books[isbn]
     return f"Removed last copy and deleted book '{isbn}'."
+  @property
+  def audit_count(self) -> int:
+      if getattr(self, "_repo", None) is not None and hasattr(self._repo, "get_audit_count"):
+          return self._repo.get_audit_count()
+      return getattr(self, "_audit_count", 0)
+
+  def record_audit(self, step: int = 1) -> int:
+      if getattr(self, "_repo", None) is not None and hasattr(self._repo, "increment_audit_count"):
+          return self._repo.increment_audit_count(step)
+      self._audit_count = getattr(self, "_audit_count", 0) + step 
