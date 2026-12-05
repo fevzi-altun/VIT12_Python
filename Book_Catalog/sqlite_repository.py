@@ -4,14 +4,7 @@ from pathlib import Path
 import sqlite3
 from urllib.parse import unquote, urlparse
 
-
-@dataclass
-class Book:
-    isbn: str
-    title: str
-    author: str
-    total_copies: int
-    available_copies: int
+from catalog_core import Book
 
 
 class SqliteCatalogRepository:
