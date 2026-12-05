@@ -1,0 +1,21 @@
+# Ortam değişkenleri ve gizli bilgiler
+.env
+.env.*
+!.env.example
+
+# Python ve sanal ortamlar
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Test, derleme ve editör/OS kalıntıları
+.pytest_cache/
+.coverage
+*.egg-info/
+build/
+dist/
+.DS_Store
+Thumbs.db
