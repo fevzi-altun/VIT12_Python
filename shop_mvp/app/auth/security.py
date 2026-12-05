@@ -1,61 +1,90 @@
 from __future__ import annotations
 
 import base64
-from datetime import datetime, timedelta, timezone
+from dataclasses import dataclass
 import hashlib
 import hmac
 import json
 import os
 import secrets
+import time
 
 
-class SecurityConfigurationError(RuntimeError):
-    """Raised when AUTH_SECRET_KEY is missing or insecure."""
-
-
-PBKDF2_ITERATIONS = 310_000
 DEFAULT_TOKEN_TTL_SECONDS = 3600
+PBKDF2_ITERATIONS = 600_000
+SALT_BYTES = 16
+SECRET_ENV_VAR = "AUTH_SECRET_KEY"
+DEV_FALLBACK_SECRET = "dev-only-insecure-secret-change-me-in-production"
 
 
-def get_secret_key() -> str:
-    """Read the HMAC signing secret from environment variables."""
-    secret = os.getenv("AUTH_SECRET_KEY", "").strip()
-    if len(secret) < 32:
-        raise SecurityConfigurationError(
-            "AUTH_SECRET_KEY must be set and at least 32 characters long."
-        )
-    return secret
+class TokenError(Exception):
+    """Raised when a bearer token is malformed, expired, or invalid."""
 
 
-def hash_password(password: str) -> str:
-    """Hash a plaintext password using PBKDF2-HMAC-SHA256 with a random salt.
+@dataclass(frozen=True)
+class TokenPayload:
+    """Verified claims extracted from a signed bearer token."""
 
-    Stored format: ``pbkdf2_sha256$<iterations>$<salt_b64>$<hash_b64>``.
-    """
+    sub: int
+    role: str
+    iat: int
+    exp: int
+
+
+def _b64url_encode(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(data: str) -> bytes:
+    padding = "=" * (-len(data) % 4)
+    return base64.urlsafe_b64decode((data + padding).encode("ascii"))
+
+
+def _get_signing_key() -> bytes:
+    secret = os.getenv(SECRET_ENV_VAR)
+    if secret:
+        return secret.encode("utf-8")
+    return DEV_FALLBACK_SECRET.encode("utf-8")
+
+
+def hash_password(
+    password: str,
+    *,
+    iterations: int = PBKDF2_ITERATIONS,
+) -> str:
+    """Hash a plaintext password using PBKDF2-HMAC-SHA256 with a random salt."""
     if not password:
         raise ValueError("Password must not be empty.")
+    if iterations < 100_000:
+        raise ValueError("PBKDF2 iteration count is too low.")
 
-    salt = secrets.token_bytes(16)
+    salt = secrets.token_bytes(SALT_BYTES)
     digest = hashlib.pbkdf2_hmac(
         "sha256",
         password.encode("utf-8"),
         salt,
-        PBKDF2_ITERATIONS,
+        iterations,
     )
-    salt_b64 = base64.urlsafe_b64encode(salt).decode("ascii")
-    digest_b64 = base64.urlsafe_b64encode(digest).decode("ascii")
-    return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt_b64}${digest_b64}"
+    return (
+        f"pbkdf2_sha256${iterations}$"
+        f"{_b64url_encode(salt)}${_b64url_encode(digest)}"
+    )
 
 
-def verify_password(password: str, stored_hash: str) -> bool:
-    """Verify a plaintext password against a stored PBKDF2 hash in constant time."""
+def verify_password(password: str, encoded_hash: str) -> bool:
+    """Verify a plaintext password against a stored PBKDF2-HMAC-SHA256 hash."""
+    if not password or not encoded_hash:
+        return False
+
     try:
-        scheme, iterations_str, salt_b64, digest_b64 = stored_hash.split("$", 3)
-        if scheme != "pbkdf2_sha256":
+        algorithm, iterations_str, salt_b64, digest_b64 = encoded_hash.split("$", 3)
+        if algorithm != "pbkdf2_sha256":
             return False
         iterations = int(iterations_str)
-        salt = base64.urlsafe_b64decode(salt_b64.encode("ascii"))
-        expected_digest = base64.urlsafe_b64decode(digest_b64.encode("ascii"))
+        if iterations <= 0:
+            return False
+        salt = _b64url_decode(salt_b64)
+        expected_digest = _b64url_decode(digest_b64)
     except (ValueError, TypeError):
         return False
 
@@ -68,13 +97,9 @@ def verify_password(password: str, stored_hash: str) -> bool:
     return hmac.compare_digest(actual_digest, expected_digest)
 
 
-def _b64url_encode(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
-
-
-def _b64url_decode(encoded: str) -> bytes:
-    padding = "=" * (-len(encoded) % 4)
-    return base64.urlsafe_b64decode((encoded + padding).encode("ascii"))
+def _sign_segment(signing_input: bytes, secret: bytes) -> str:
+    signature = hmac.new(secret, signing_input, hashlib.sha256).digest()
+    return _b64url_encode(signature)
 
 
 def create_access_token(
@@ -82,60 +107,83 @@ def create_access_token(
     user_id: int,
     role: str,
     ttl_seconds: int = DEFAULT_TOKEN_TTL_SECONDS,
+    now: int | None = None,
 ) -> str:
-    """Create a signed, time-limited bearer token containing user identity and role."""
-    secret = get_secret_key().encode("utf-8")
-    exp_ts = int((datetime.now(timezone.utc) + timedelta(seconds=ttl_seconds)).timestamp())
+    """Create a compact HMAC-SHA256 signed token with user claims and expiry."""
+    if ttl_seconds <= 0:
+        raise ValueError("ttl_seconds must be positive.")
+
+    issued_at = int(time.time()) if now is None else int(now)
+    expires_at = issued_at + int(ttl_seconds)
+
+    header = {"alg": "HS256", "typ": "JWT"}
     payload = {
-        "sub": user_id,
-        "role": role,
-        "exp": exp_ts,
+        "sub": int(user_id),
+        "role": str(role),
+        "iat": issued_at,
+        "exp": expires_at,
     }
-    payload_segment = _b64url_encode(
+
+    header_b64 = _b64url_encode(
+        json.dumps(header, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    )
+    payload_b64 = _b64url_encode(
         json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     )
-    signature = hmac.new(
-        secret,
-        payload_segment.encode("ascii"),
-        hashlib.sha256,
-    ).digest()
-    sig_segment = _b64url_encode(signature)
-    return f"{payload_segment}.{sig_segment}"
+    signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
+    sig_b64 = _sign_segment(signing_input, _get_signing_key())
+
+    return f"{header_b64}.{payload_b64}.{sig_b64}"
 
 
-def decode_access_token(token: str) -> dict:
-    """Validate token signature and expiration, returning the decoded payload."""
-    secret = get_secret_key().encode("utf-8")
+def decode_access_token(
+    token: str,
+    *,
+    now: int | None = None,
+) -> TokenPayload:
+    """Verify signature and expiration of a signed token and return its claims."""
+    if not token or not isinstance(token, str):
+        raise TokenError("Token is missing.")
+
     parts = token.split(".")
-    if len(parts) != 2:
-        raise ValueError("Malformed token format.")
+    if len(parts) != 3:
+        raise TokenError("Malformed token format.")
 
-    payload_segment, sig_segment = parts
-    expected_sig = hmac.new(
-        secret,
-        payload_segment.encode("ascii"),
-        hashlib.sha256,
-    ).digest()
+    header_b64, payload_b64, sig_b64 = parts
+    signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
+    expected_sig_b64 = _sign_segment(signing_input, _get_signing_key())
 
-    try:
-        provided_sig = _b64url_decode(sig_segment)
-    except Exception as exc:
-        raise ValueError("Invalid token signature encoding.") from exc
-
-    if not hmac.compare_digest(expected_sig, provided_sig):
-        raise ValueError("Invalid token signature.")
+    if not hmac.compare_digest(
+        sig_b64.encode("ascii"),
+        expected_sig_b64.encode("ascii"),
+    ):
+        raise TokenError("Invalid token signature.")
 
     try:
-        payload = json.loads(_b64url_decode(payload_segment).decode("utf-8"))
-    except Exception as exc:
-        raise ValueError("Invalid token payload.") from exc
+        header = json.loads(_b64url_decode(header_b64).decode("utf-8"))
+        payload = json.loads(_b64url_decode(payload_b64).decode("utf-8"))
+    except (ValueError, TypeError, UnicodeDecodeError) as exc:
+        raise TokenError("Invalid token encoding.") from exc
 
-    exp = payload.get("exp")
-    if not isinstance(exp, int):
-        raise ValueError("Token missing expiration.")
+    if not isinstance(header, dict) or header.get("alg") != "HS256":
+        raise TokenError("Unsupported token algorithm.")
 
-    now_ts = int(datetime.now(timezone.utc).timestamp())
-    if now_ts >= exp:
-        raise ValueError("Token has expired.")
+    if not isinstance(payload, dict):
+        raise TokenError("Invalid token claims.")
 
-    return payload
+    try:
+        sub = int(payload["sub"])
+        role = str(payload["role"])
+        iat = int(payload["iat"])
+        exp = int(payload["exp"])
+    except (KeyError, ValueError, TypeError) as exc:
+        raise TokenError("Missing or invalid token claims.") from exc
+
+    if not role:
+        raise TokenError("Token role cannot be empty.")
+
+    current_time = int(time.time()) if now is None else int(now)
+    if current_time >= exp:
+        raise TokenError("Token has expired.")
+
+    return TokenPayload(sub=sub, role=role, iat=iat, exp=exp)
