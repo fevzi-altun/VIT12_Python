@@ -222,21 +222,20 @@ def return_book(
         ) from exc
 
 
-@app.delete("/books/{isbn}", status_code=status.HTTP_204_NO_CONTENT)
+@app.delete("/books/{isbn}", status_code=status.HTTP_200_OK)
 def delete_book(
     isbn: str,
     catalog: LibraryCatalog = Depends(get_catalog),
-    repo: SqliteCatalogRepository = Depends(get_repository),
-) -> None:
+) -> dict[str, str]:
     try:
-        del catalog[isbn]
-        # Veritabanında silme metodu yoksa tüm tabloyu güncel listeyle senkronize edebiliriz
-        if hasattr(repo, "delete_by_isbn"):
-            repo.delete_by_isbn(isbn)
-        else:
-            # Mevcut kitapları yeniden yazmak için yeni veritabanı veya doğrudan sorgu eklenebilir
-            _sync_catalog_to_db(catalog, repo)
+        message = catalog.remove_copy_or_book(isbn)
+        return {"message": message}
     except BookNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
         ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+ 
