@@ -1,34 +1,40 @@
 from __future__ import annotations
-from app.db import get_db
-from app.main import app
-from collections.abc import Iterator
+
 from collections.abc import Generator
 import os
-import psycopg
-from psycopg.rows import DictRow, dict_row
-import pytest
 
 from fastapi.testclient import TestClient
+import psycopg
+from psycopg.rows import dict_row
+import pytest
+
+from app.db import get_db
+from app.main import app
 
 
-
-
-def _database_url() -> str:
+def _test_database_url() -> str:
     return os.getenv(
-        "DATABASE_URL",
-        "postgresql://postgres:postgres@localhost:5432/shop_mvp_test",
+        "TEST_DATABASE_URL",
+        os.getenv(
+            "DATABASE_URL",
+            "postgresql://postgres:postgres@localhost:5432/shop_mvp_test",
+        ),
     )
 
 
 @pytest.fixture
-def db_conn() -> Iterator[psycopg.Connection[DictRow]]:
-    """Open a PostgreSQL connection per test and roll back changes at teardown."""
-    conn = psycopg.connect(_database_url(), row_factory=dict_row, autocommit=False)
+def db_conn() -> Generator[psycopg.Connection, None, None]:
+    conn = psycopg.connect(
+        _test_database_url(),
+        row_factory=dict_row,
+        autocommit=False,
+    )
     try:
         yield conn
     finally:
-        conn.rollback()
-        conn.close()
+        if not conn.closed:
+            conn.rollback()
+            conn.close()
 
 
 @pytest.fixture
