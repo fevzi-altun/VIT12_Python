@@ -1,6 +1,6 @@
 # Downtown Cinema — Geliştirme Yol Haritası
 
-## Adım 1: Veri Yapılarını Tasarla (Hafta 1–2 Kısıtları)
+## Adım 1: Veri Yapılarını Tasarla
 Kodu yazmadan önce hangi verinin hangi yapıda tutulacağına karar ver; her veri yapısının amaca uygun olması puanlamada kritiktir:
 
 * **Set (`set`):** Bir filmin türlerini tutmak için kullan (aynı tür bir filmde iki kez bulunamaz ve tür aramaları kolaylaşır).
