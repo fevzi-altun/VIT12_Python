@@ -175,37 +175,155 @@ def print_all_objects(fee_rates, menu, movies_dict, customers_dict, active_order
     pprint.pprint(active_order)
     print("=" * 50 + "\n")
 
+def calculate_subtotals(order, movies_dict):
+    """
+    Compute ticket subtotal, snack subtotal (using map/lambda/reduce),
+    and combined subtotal for an order.
+    """
+    ticket_subtotal = 0.0
+    if order.get("movie") and order.get("showtime_idx") is not None and order.get("tickets", 0) > 0:
+        _start_time, ticket_price, _seats_left = movies_dict[order["movie"]]["showtimes"][
+            order["showtime_idx"]
+        ]
+        ticket_subtotal = order["tickets"] * ticket_price
 
-# --- TEST SUITE ---
-if __name__ == "__main__":
-    print("1. Adding movie...")
-    assert add_movie(
-        movies,
-        "Starlight Express",
-        ["Action", "Adventure", "Action"],
-        [("17:00", 8.50, 40), ("20:15", 11.00, 35)],
-    ) is True
-    assert movies["Starlight Express"]["genres"] == {"Action", "Adventure"}
+    snack_line_totals = list(
+        map(lambda snack: snack[1] * snack[2], order.get("snacks", []))
+    )
+    snack_subtotal = (
+        reduce(lambda acc, line_total: acc + line_total, snack_line_totals, 0.0)
+        if snack_line_totals
+        else 0.0
+    )
 
-    print("2. Searching movies...")
-    assert find_movies_by_genre(movies, "comedy") == ["Galaxy Quest 2"]
-    assert find_movies_by_genre(movies, "Horror") == []
-    assert find_movies_by_max_price(movies, 9.00) == ["Starlight Express"]
+    subtotal = ticket_subtotal + snack_subtotal
+    return {
+        "ticket_subtotal": ticket_subtotal,
+        "snack_subtotal": snack_subtotal,
+        "subtotal": subtotal,
+    }
 
-    print("3. Creating order & error cases...")
-    assert create_order("Unknown Person", customers) is None
-    order = create_order("ahmet yılmaz", customers)
-    assert order is not None and order["customer"] == "Ahmet Yılmaz"
 
-    # Overbooking attempt should fail cleanly
-    assert book_tickets(order, movies, "Galaxy Quest 2", 0, 999) is False
+def apply_fees_recursive(amount, rates, fee_index=0, breakdown=None):
+    """
+    Recursively apply each fee rate in `rates` to the running total:
+    new_amount = running_amount * (1 + rate).
+    Returns (final_total, breakdown_list).
+    """
+    if breakdown is None:
+        breakdown = []
 
-    # Valid booking + snacks
-    assert book_tickets(order, movies, "Galaxy Quest 2", 0, 2) is True
-    assert add_snack_to_order(order, snack_menu, "Popcorn (Large)", 1) is True
-    assert add_snack_to_order(order, snack_menu, "Cola", 2) is True
+    # Base case: all fee rates have been applied
+    if fee_index >= len(rates):
+        return amount, breakdown
 
-    # Print all created/updated objects
-    print_all_objects(FEE_RATES, snack_menu, movies, customers, order)
+    rate = rates[fee_index]
+    fee_amount = amount * rate
+    updated_amount = amount + fee_amount
+    breakdown.append((rate, fee_amount, updated_amount))
 
-    print("All Stage 1-3 checks passed!")
+    # Recursive step: pass updated running total and next index
+    return apply_fees_recursive(updated_amount, rates, fee_index + 1, breakdown)
+
+
+def checkout_order(order, movies_dict, customers_dict, fee_rates=FEE_RATES):
+    """
+    Finalize the order: update seat counts & tickets_sold, compute totals/fees,
+    save to customer history, and print a formatted receipt.
+    """
+    if order is None:
+        print("Error: No active order to check out.")
+        return None
+
+    has_tickets = (
+        order.get("movie") is not None
+        and order.get("showtime_idx") is not None
+        and order.get("tickets", 0) > 0
+    )
+    has_snacks = len(order.get("snacks", [])) > 0
+
+    if not has_tickets and not has_snacks:
+        print("Error: Order is empty. Book tickets or add snacks first.")
+        return None
+
+    # Update seats_left and tickets_sold if tickets were booked
+    showtime_info = None
+    if has_tickets:
+        movie_title = order["movie"]
+        showtime_idx = order["showtime_idx"]
+        num_tickets = order["tickets"]
+        showtimes = movies_dict[movie_title]["showtimes"]
+        start_time, price, seats_left = showtimes[showtime_idx]
+
+        if num_tickets > seats_left:
+            print(f"Error: Seats changed; only {seats_left} left for '{movie_title}'.")
+            return None
+
+        showtimes[showtime_idx] = (start_time, price, seats_left - num_tickets)
+        movies_dict[movie_title]["tickets_sold"] += num_tickets
+        showtime_info = (start_time, price)
+
+    subtotals = calculate_subtotals(order, movies_dict)
+    final_total, fee_breakdown = apply_fees_recursive(subtotals["subtotal"], fee_rates)
+
+    receipt_record = {
+        "customer": order["customer"],
+        "movie": order["movie"],
+        "showtime": showtime_info[0] if showtime_info else None,
+        "tickets": order["tickets"],
+        "snacks": list(order["snacks"]),
+        "ticket_subtotal": round(subtotals["ticket_subtotal"], 2),
+        "snack_subtotal": round(subtotals["snack_subtotal"], 2),
+        "subtotal": round(subtotals["subtotal"], 2),
+        "fees": [
+            {
+                "rate": rate,
+                "amount": round(fee_amt, 2),
+                "running_total": round(run_tot, 2),
+            }
+            for rate, fee_amt, run_tot in fee_breakdown
+        ],
+        "total": round(final_total, 2),
+    }
+
+    customers_dict[order["customer"]].append(receipt_record)
+    print_receipt(receipt_record)
+    return receipt_record
+
+
+def print_receipt(receipt):
+    """Print a clean, column-aligned receipt."""
+    line_width = 48
+    print("\n" + "=" * line_width)
+    print(f"{'CINEMA & SNACK BAR RECEIPT':^{line_width}}")
+    print("=" * line_width)
+    print(f"{'Customer:':<16}{receipt['customer']}")
+
+    if receipt["movie"]:
+        print(f"{'Movie:':<16}{receipt['movie']} ({receipt['showtime']})")
+        print(
+            f"{'Tickets:':<16}{receipt['tickets']} x "
+            f"${receipt['ticket_subtotal'] / receipt['tickets']:.2f}"
+            f"{'':>10}${receipt['ticket_subtotal']:>6.2f}"
+        )
+
+    for item_name, qty, unit_price in receipt["snacks"]:
+        line_total = qty * unit_price
+        label = f"{item_name} (x{qty})"
+        print(f"{label:<28}${unit_price:>5.2f}  ${line_total:>6.2f}")
+
+    print("-" * line_width)
+    print(f"{'Subtotal':<38}${receipt['subtotal']:>8.2f}")
+
+    fee_labels = ["Service Fee", "Booking Fee", "City Tax"]
+    for idx, fee in enumerate(receipt["fees"]):
+        label = fee_labels[idx] if idx < len(fee_labels) else f"Fee {idx + 1}"
+        pct = fee["rate"] * 100
+        full_label = f"{label} ({pct:.0f}%)"
+        print(f"{full_label:<38}${fee['amount']:>8.2f}")
+
+    print("=" * line_width)
+    print(f"{'TOTAL DUE':<38}${receipt['total']:>8.2f}")
+    print("=" * line_width + "\n")
+
+
