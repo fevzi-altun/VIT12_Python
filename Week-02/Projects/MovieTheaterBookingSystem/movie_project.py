@@ -326,4 +326,26 @@ def print_receipt(receipt):
     print(f"{'TOTAL DUE':<38}${receipt['total']:>8.2f}")
     print("=" * line_width + "\n")
 
+def view_customer_history(customers_dict, customer_name):
+    """
+    Belirtilen müşterinin geçmiş siparişlerini görüntüler.
+    Müşteri bulunamazsa uyarı verir.
+    """
+    # TODO 1: customer_name'i büyük/küçük harf duyarsız şekilde customers_dict içinde ara
+    # (Bulunamazsa hata mesajı yazdır ve geri dön)
+    cleaned = customer_name.strip().lower()
+    matched_name = next(
+        (name for name in customers_dict if name.lower() == cleaned),
+        None,
+    )
+    if matched_name is None:
+        print(f"Error: Customer '{customer_name}' not found.")
+        return None
+
+    # TODO 2: Müşterinin geçmiş sipariş listesi boşsa bilgi mesajı yazdır
+
+    # TODO 3: Geçmiş siparişleri sırayla ekrana yazdır (film, seans, ara toplam/toplam tutar vb.)
+    pass
+
+
 
