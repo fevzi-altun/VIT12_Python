@@ -374,6 +374,7 @@ def generate_popularity_report(movies_dict):
         key=lambda item: item[1].get("tickets_sold", 0),
         reverse=True,
     )
+    
 
     print("\n--- Movie Popularity Report (by Tickets Sold) ---")
     for rank, (title, info) in enumerate(ranked_movies, start=1):

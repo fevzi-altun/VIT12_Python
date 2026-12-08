@@ -161,9 +161,9 @@ def run_stage_5_tests():
 
     # Popularity report: Galaxy Quest 2 has 2 sold, Starlight Express has 0
     ranked = generate_popularity_report(movies)
-    print(f"ranked : {ranked}")
+    
     ranked_titles = [title for title, _info in ranked]
-    print(f"ranked titles : {ranked_titles}")
+    
     assert ranked_titles[0] == "Galaxy Quest 2"
     assert ranked_titles[-1] == "Starlight Express"
 
