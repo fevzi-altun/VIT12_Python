@@ -326,13 +326,12 @@ def print_receipt(receipt):
     print(f"{'TOTAL DUE':<38}${receipt['total']:>8.2f}")
     print("=" * line_width + "\n")
 
+
 def view_customer_history(customers_dict, customer_name):
     """
-    Belirtilen müşterinin geçmiş siparişlerini görüntüler.
-    Müşteri bulunamazsa uyarı verir.
+    Display past orders for the specified customer.
+    Prints a warning if the customer is not found.
     """
-    # TODO 1: customer_name'i büyük/küçük harf duyarsız şekilde customers_dict içinde ara
-    # (Bulunamazsa hata mesajı yazdır ve geri dön)
     cleaned = customer_name.strip().lower()
     matched_name = next(
         (name for name in customers_dict if name.lower() == cleaned),
@@ -340,12 +339,48 @@ def view_customer_history(customers_dict, customer_name):
     )
     if matched_name is None:
         print(f"Error: Customer '{customer_name}' not found.")
-        return None
+        return False
 
-    # TODO 2: Müşterinin geçmiş sipariş listesi boşsa bilgi mesajı yazdır
+    customer_orders = customers_dict[matched_name]
+    if not customer_orders:
+        print(f"{matched_name} has no previous orders.")
+        return True
 
-    # TODO 3: Geçmiş siparişleri sırayla ekrana yazdır (film, seans, ara toplam/toplam tutar vb.)
-    pass
+    print(f"\n--- Order History for {matched_name} ---")
+    for idx, order in enumerate(customer_orders, start=1):
+        movie_info = (
+            f"{order['movie']} ({order['showtime']}) - {order['tickets']} ticket(s)"
+            if order.get("movie")
+            else "No tickets"
+        )
+        snacks_info = (
+            ", ".join(f"{name} x{qty}" for name, qty, _price in order.get("snacks", []))
+            if order.get("snacks")
+            else "No snacks"
+        )
+        print(
+            f"{idx}. {movie_info} | Snacks: {snacks_info} | Total: ${order['total']:.2f}"
+        )
+    return True
+
+
+def generate_popularity_report(movies_dict):
+    """
+    Sort movies by total tickets sold in descending order
+    and print the popularity report.
+    """
+    ranked_movies = sorted(
+        movies_dict.items(),
+        key=lambda item: item[1].get("tickets_sold", 0),
+        reverse=True,
+    )
+
+    print("\n--- Movie Popularity Report (by Tickets Sold) ---")
+    for rank, (title, info) in enumerate(ranked_movies, start=1):
+        tickets_sold = info.get("tickets_sold", 0)
+        print(f"{rank}. {title}: {tickets_sold} ticket(s) sold")
+
+    return ranked_movies
 
 
 

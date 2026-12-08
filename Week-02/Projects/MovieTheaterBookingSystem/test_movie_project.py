@@ -12,8 +12,10 @@ from movie_project import (
     customers,
     find_movies_by_genre,
     find_movies_by_max_price,
+    generate_popularity_report,
     movies,
     snack_menu,
+    view_customer_history,
 )
 print("DOSYA YUKLENDI")
 
@@ -145,13 +147,35 @@ def run_stage_4_tests(order):
 
     print("Stage 4 tests passed.")
 
+def run_stage_5_tests():
+    """Test customer order history and movie popularity report."""
+    print("Running Stage 5 tests...")
+
+    # Unknown customer & customer with empty history
+    assert view_customer_history(customers, "No Such Customer") is False
+    customers["Zeynep Kaya"] = []
+    assert view_customer_history(customers, "Zeynep Kaya") is True
+
+    # Case-insensitive lookup for customer with a completed order
+    assert view_customer_history(customers, "ahmet yılmaz") is True
+
+    # Popularity report: Galaxy Quest 2 has 2 sold, Starlight Express has 0
+    ranked = generate_popularity_report(movies)
+    print(f"ranked : {ranked}")
+    ranked_titles = [title for title, _info in ranked]
+    print(f"ranked titles : {ranked_titles}")
+    assert ranked_titles[0] == "Galaxy Quest 2"
+    assert ranked_titles[-1] == "Starlight Express"
+
+    print("Stage 5 tests passed.")
+
 
 if __name__ == "__main__":
     run_stage_1_tests()
     run_stage_2_tests()
     active_order = run_stage_3_tests()
     run_stage_4_tests(active_order)
+    run_stage_5_tests()
 
     print_all_objects(FEE_RATES, snack_menu, movies, customers, active_order)
     print("ALL TESTS COMPLETED SUCCESSFULLY!")
-    
