@@ -374,14 +374,239 @@ def generate_popularity_report(movies_dict):
         key=lambda item: item[1].get("tickets_sold", 0),
         reverse=True,
     )
-    
 
-    print("\n--- Movie Popularity Report (by Tickets Sold) ---")
-    for rank, (title, info) in enumerate(ranked_movies, start=1):
-        tickets_sold = info.get("tickets_sold", 0)
-        print(f"{rank}. {title}: {tickets_sold} ticket(s) sold")
+def read_int(prompt):
+    """Safely read an integer from user input; return None on invalid input."""
+    raw = input(prompt).strip()
+    try:
+        return int(raw)
+    except ValueError:
+        print("Error: Please enter a valid whole number.")
+        return None
 
-    return ranked_movies
+
+def read_float(prompt):
+    """Safely read a floating-point number from user input; return None on invalid input."""
+    raw = input(prompt).strip()
+    try:
+        return float(raw)
+    except ValueError:
+        print("Error: Please enter a valid number (e.g., 9.50).")
+        return None
+
+
+def parse_showtimes_input(raw_showtimes):
+    """
+    Parse showtimes formatted as '18:00,8.50,40; 21:00,11.00,30'
+    into a list of (start_time, price, seats_left) tuples.
+    Returns None if any entry is malformed.
+    """
+    entries = [part.strip() for part in raw_showtimes.split(";") if part.strip()]
+    if not entries:
+        print("Error: Please enter at least one showtime.")
+        return None
+
+    parsed = []
+    for entry in entries:
+        fields = [f.strip() for f in entry.split(",")]
+        if len(fields) != 3:
+            print(
+                f"Error: Invalid showtime format '{entry}'. Use HH:MM,price,seats."
+            )
+            return None
+
+        start_time, price_str, seats_str = fields
+        if not start_time:
+            print("Error: Showtime start time cannot be empty.")
+            return None
+
+        try:
+            price = float(price_str)
+            seats = int(seats_str)
+        except ValueError:
+            print(
+                f"Error: Price and seat count must be valid numbers in '{entry}'."
+            )
+            return None
+
+        if price < 0 or seats <= 0:
+            print(
+                f"Error: Price must be >= 0 and seats must be > 0 in '{entry}'."
+            )
+            return None
+
+        parsed.append((start_time, price, seats))
+
+    return parsed
+
+
+def display_movies_summary(movies_dict):
+    """Print available movies and their showtimes for staff reference."""
+    if not movies_dict:
+        print("No movies currently in the system.")
+        return
+
+    print("\n--- Currently Showing ---")
+    for title, info in movies_dict.items():
+        genres_str = ", ".join(sorted(info["genres"]))
+        print(f"* {title} [{genres_str}] (Tickets sold: {info['tickets_sold']})")
+        for idx, (time_str, price, seats) in enumerate(info["showtimes"]):
+            print(f"    [{idx}] {time_str} - ${price:.2f} ({seats} seats left)")
+
+
+def display_snack_menu(menu_dict):
+    """Print available snack bar items and prices."""
+    print("\n--- Snack Bar Menu ---")
+    for item, price in menu_dict.items():
+        print(f"* {item}: ${price:.2f}")
+
+
+def run_console_menu(
+    movies_dict=movies,
+    snack_menu_dict=snack_menu,
+    customers_dict=customers,
+    fee_rates=FEE_RATES,
+):
+    """Run the interactive front-desk console menu."""
+    active_order = None
+
+    while True:
+        print("\n" + "=" * 48)
+        print("DOWNTOWN CINEMA - FRONT DESK SYSTEM")
+        print("=" * 48)
+        if active_order:
+            movie_label = active_order["movie"] or "None selected"
+            print(
+                f"Active Order: {active_order['customer']} | "
+                f"Movie: {movie_label} | Tickets: {active_order['tickets']} | "
+                f"Snacks: {len(active_order['snacks'])} item(s)"
+            )
+        else:
+            print("Active Order: None")
+
+        print("1. Add Movie")
+        print("2. Find Movies by Genre")
+        print("3. Find Movies by Max Price")
+        print("4. Start New Order")
+        print("5. Book Tickets")
+        print("6. Add Snack to Order")
+        print("7. Checkout Order")
+        print("8. View Customer History")
+        print("9. Popularity Report")
+        print("0. Exit")
+
+        choice = input("Select an option: ").strip()
+
+        try:
+            if choice == "1":
+                title = input("Movie title: ").strip()
+                genres_raw = input("Genres (comma-separated, e.g., Action, Sci-Fi): ")
+                genres_list = [g.strip() for g in genres_raw.split(",") if g.strip()]
+                showtimes_raw = input(
+                    "Showtimes (e.g., 18:00,8.50,40; 21:00,11.00,30): "
+                )
+                showtimes_list = parse_showtimes_input(showtimes_raw)
+                if showtimes_list is not None:
+                    if add_movie(movies_dict, title, genres_list, showtimes_list):
+                        print(f"Movie '{title}' added successfully.")
+
+            elif choice == "2":
+                genre = input("Genre to search: ").strip()
+                matches = find_movies_by_genre(movies_dict, genre)
+                if matches:
+                    print("Matching movies:", ", ".join(matches))
+                else:
+                    print(f"No movies found for genre '{genre}'.")
+
+            elif choice == "3":
+                max_price = read_float("Maximum ticket price ($): ")
+                if max_price is not None:
+                    matches = find_movies_by_max_price(movies_dict, max_price)
+                    if matches:
+                        print(
+                            f"Movies with showtimes <= ${max_price:.2f}: "
+                            + ", ".join(matches)
+                        )
+                    else:
+                        print(f"No movies found with tickets <= ${max_price:.2f}.")
+
+            elif choice == "4":
+                customer_name = input("Customer name: ").strip()
+                new_order = create_order(customer_name, customers_dict)
+                if new_order is not None:
+                    active_order = new_order
+                    print(f"Started order for {active_order['customer']}.")
+
+            elif choice == "5":
+                if active_order is None:
+                    print("Error: Start an order first (option 4).")
+                    continue
+                display_movies_summary(movies_dict)
+                movie_title = input("Movie title: ").strip()
+                showtime_idx = read_int("Showtime index (e.g., 0): ")
+                num_tickets = read_int("Number of tickets: ")
+                if showtime_idx is not None and num_tickets is not None:
+                    if book_tickets(
+                        active_order, movies_dict, movie_title, showtime_idx, num_tickets
+                    ):
+                        print(
+                            f"Reserved {num_tickets} ticket(s) for "
+                            f"{active_order['movie']} in active order."
+                        )
+
+            elif choice == "6":
+                if active_order is None:
+                    print("Error: Start an order first (option 4).")
+                    continue
+                display_snack_menu(snack_menu_dict)
+                item_name = input("Snack name: ").strip()
+                quantity = read_int("Quantity: ")
+                if quantity is not None:
+                    if add_snack_to_order(
+                        active_order, snack_menu_dict, item_name, quantity
+                    ):
+                        print(f"Added {quantity} x {item_name} to active order.")
+
+            elif choice == "7":
+                if active_order is None:
+                    print("Error: No active order to check out.")
+                    continue
+                if not active_order.get("movie") or active_order.get("tickets", 0) <= 0:
+                    print(
+                        "Error: Cannot check out an order with no movie/tickets selected."
+                    )
+                    continue
+                receipt = checkout_order(
+                    active_order, movies_dict, customers_dict, fee_rates
+                )
+                if receipt is not None:
+                    active_order = None
+
+            elif choice == "8":
+                customer_name = input("Customer name: ").strip()
+                view_customer_history(customers_dict, customer_name)
+
+            elif choice == "9":
+                generate_popularity_report(movies_dict)
+
+            elif choice == "0":
+                print("Goodbye!")
+                break
+
+            else:
+                print("Error: Invalid menu option. Please choose 0-9.")
+
+        except Exception as exc:
+            print(f"Unexpected error handled safely: {exc}")
+
+
+if __name__ == "__main__":
+    try:
+        run_console_menu()
+    except KeyboardInterrupt:
+        print("\nProgram interrupted. Goodbye!")
+
+ 
 
 
 
