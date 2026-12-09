@@ -460,6 +460,25 @@ def display_snack_menu(menu_dict):
     for item, price in menu_dict.items():
         print(f"* {item}: ${price:.2f}")
 
+def register_customer(customers_dict, customer_name):
+    """Register a new customer in customers_dict with an empty order history."""
+    cleaned_name = customer_name.strip()
+    if not cleaned_name:
+        print("Error: Customer name cannot be empty.")
+        return False
+
+    existing = next(
+        (name for name in customers_dict if name.lower() == cleaned_name.lower()),
+        None,
+    )
+    if existing is not None:
+        print(f"Error: Customer '{existing}' is already registered.")
+        return False
+
+    customers_dict[cleaned_name] = []
+    print(f"Customer '{cleaned_name}' registered successfully.")
+    return True
+
 
 def run_console_menu(
     movies_dict=movies,
@@ -487,12 +506,13 @@ def run_console_menu(
         print("1. Add Movie")
         print("2. Find Movies by Genre")
         print("3. Find Movies by Max Price")
-        print("4. Start New Order")
-        print("5. Book Tickets")
-        print("6. Add Snack to Order")
-        print("7. Checkout Order")
-        print("8. View Customer History")
-        print("9. Popularity Report")
+        print("4. Register New Customer")
+        print("5. Start New Order")
+        print("6. Book Tickets")
+        print("7. Add Snack to Order")
+        print("8. Checkout Order")
+        print("9. View Customer History")
+        print("10. Popularity Report")
         print("0. Exit")
 
         choice = input("Select an option: ").strip()
@@ -531,15 +551,19 @@ def run_console_menu(
                         print(f"No movies found with tickets <= ${max_price:.2f}.")
 
             elif choice == "4":
+                customer_name = input("New customer name: ").strip()
+                register_customer(customers_dict, customer_name)
+
+            elif choice == "5":
                 customer_name = input("Customer name: ").strip()
                 new_order = create_order(customer_name, customers_dict)
                 if new_order is not None:
                     active_order = new_order
                     print(f"Started order for {active_order['customer']}.")
 
-            elif choice == "5":
+            elif choice == "6":
                 if active_order is None:
-                    print("Error: Start an order first (option 4).")
+                    print("Error: Start an order first (option 5).")
                     continue
                 display_movies_summary(movies_dict)
                 movie_title = input("Movie title: ").strip()
@@ -554,9 +578,9 @@ def run_console_menu(
                             f"{active_order['movie']} in active order."
                         )
 
-            elif choice == "6":
+            elif choice == "7":
                 if active_order is None:
-                    print("Error: Start an order first (option 4).")
+                    print("Error: Start an order first (option 5).")
                     continue
                 display_snack_menu(snack_menu_dict)
                 item_name = input("Snack name: ").strip()
@@ -567,7 +591,7 @@ def run_console_menu(
                     ):
                         print(f"Added {quantity} x {item_name} to active order.")
 
-            elif choice == "7":
+            elif choice == "8":
                 if active_order is None:
                     print("Error: No active order to check out.")
                     continue
@@ -582,11 +606,11 @@ def run_console_menu(
                 if receipt is not None:
                     active_order = None
 
-            elif choice == "8":
+            elif choice == "9":
                 customer_name = input("Customer name: ").strip()
                 view_customer_history(customers_dict, customer_name)
 
-            elif choice == "9":
+            elif choice == "10":
                 generate_popularity_report(movies_dict)
 
             elif choice == "0":
@@ -594,11 +618,10 @@ def run_console_menu(
                 break
 
             else:
-                print("Error: Invalid menu option. Please choose 0-9.")
+                print("Error: Invalid menu option. Please choose 0-10.")
 
         except Exception as exc:
             print(f"Unexpected error handled safely: {exc}")
-
 
 if __name__ == "__main__":
     try:
