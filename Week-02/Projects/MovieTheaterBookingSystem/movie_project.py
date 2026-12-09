@@ -256,10 +256,10 @@ def calculate_subtotals(order, movies_dict):
 def apply_fees_recursive(amount, rates, idx=0):
     """
     Recursively apply sequential percentage fees to the running total.
-    Returns (final_total, fee_breakdown_list).
+    Returns (final_total_float, fee_breakdown_list).
     """
     if idx >= len(rates):
-        return round(amount, 2), []
+        return round(float(amount), 2), []
 
     rate = rates[idx]
     fee_amount = round(amount * rate, 2)
@@ -321,7 +321,7 @@ def checkout_order(order, movies_dict, customers_dict, fee_rates=FEE_RATES):
 
     subtotals = calculate_subtotals(order, movies_dict)
     total_due, fee_breakdown = apply_fees_recursive(subtotals["subtotal"], fee_rates)
-
+    total_due = round(total_due, 2)
     # Commit inventory and customer history changes
     showtimes[showtime_idx] = (start_time, price, seats_left - tickets_count)
     movies_dict[movie_title]["tickets_sold"] += tickets_count
