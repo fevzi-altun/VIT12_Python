@@ -1,8 +1,7 @@
-import pprint
 from functools import reduce
 
 # --- STAGE 1: DATA STRUCTURES ---
-FEE_RATES = (0.05, 0.02, 0.01)
+FEE_RATES = (0.05, 0.02, 0.01)  # 5% service, 2% booking, 1% city tax
 
 snack_menu = {
     "Popcorn (Large)": 6.00,
@@ -28,6 +27,7 @@ customers = {
 
 
 def add_movie(movies_dict, title, genres_list, showtimes_list):
+    """Add a new movie to the system with unique genres and showtimes."""
     clean_title = title.strip()
     if not clean_title:
         print("Error: Movie title cannot be empty.")
@@ -42,16 +42,61 @@ def add_movie(movies_dict, title, genres_list, showtimes_list):
         print("Error: At least one valid genre is required.")
         return False
 
+    validated_showtimes = []
+    for item in showtimes_list:
+        if len(item) != 3:
+            print("Error: Each showtime must have (start_time, price, seats).")
+            return False
+        start_time, price, seats = item
+        if not str(start_time).strip() or price < 0 or seats < 0:
+            print("Error: Invalid showtime values.")
+            return False
+        validated_showtimes.append((str(start_time).strip(), float(price), int(seats)))
+
+    if not validated_showtimes:
+        print("Error: At least one showtime is required.")
+        return False
+
     movies_dict[clean_title] = {
         "genres": unique_genres,
-        "showtimes": list(showtimes_list),
+        "showtimes": validated_showtimes,
         "tickets_sold": 0,
     }
     return True
 
 
+def display_movies_summary(movies_dict):
+    """Display all movies, genres, showtimes, available seats, and tickets sold."""
+    if not movies_dict:
+        print("No movies currently showing.")
+        return
+
+    print("\n--- CURRENTLY SHOWING MOVIES ---")
+    for title, info in movies_dict.items():
+        genres_str = ", ".join(sorted(info.get("genres", set())))
+        tickets_sold = info.get("tickets_sold", 0)
+        print(f"\nMovie: {title} | Genres: {genres_str} | Tickets Sold: {tickets_sold}")
+        for idx, (start_time, price, seats_left) in enumerate(info.get("showtimes", [])):
+            print(
+                f"  [{idx}] {start_time} - ${price:.2f} "
+                f"(Available seats: {seats_left})"
+            )
+
+
+def display_snack_menu(snack_menu_dict):
+    """Display available snack bar items and prices."""
+    if not snack_menu_dict:
+        print("Snack bar menu is currently empty.")
+        return
+
+    print("\n--- SNACK BAR MENU ---")
+    for item_name, price in snack_menu_dict.items():
+        print(f"  - {item_name}: ${price:.2f}")
+
+
 # --- STAGE 2: FINDING MOVIES ---
 def find_movies_by_genre(movies_dict, genre):
+    """Return movie titles matching the given genre (case-insensitive)."""
     target = genre.strip().lower()
     if not target:
         return []
@@ -64,6 +109,7 @@ def find_movies_by_genre(movies_dict, genre):
 
 
 def find_movies_by_max_price(movies_dict, max_price):
+    """Return movie titles with at least one showtime <= max_price."""
     if max_price < 0:
         return []
 
@@ -74,8 +120,29 @@ def find_movies_by_max_price(movies_dict, max_price):
     return list(map(lambda item: item[0], matching_items))
 
 
-# --- STAGE 3: BOOKING & SNACKS ---
+# --- STAGE 3: CUSTOMERS, BOOKING & SNACKS ---
+def register_customer(customers_dict, customer_name):
+    """Register a new customer in customers_dict with an empty order history."""
+    cleaned_name = customer_name.strip()
+    if not cleaned_name:
+        print("Error: Customer name cannot be empty.")
+        return False
+
+    existing = next(
+        (name for name in customers_dict if name.lower() == cleaned_name.lower()),
+        None,
+    )
+    if existing is not None:
+        print(f"Error: Customer '{existing}' is already registered.")
+        return False
+
+    customers_dict[cleaned_name] = []
+    print(f"Customer '{cleaned_name}' registered successfully.")
+    return True
+
+
 def create_order(customer_name, customers_dict):
+    """Initialize a new order for an existing customer."""
     cleaned = customer_name.strip().lower()
     matched_name = next(
         (name for name in customers_dict if name.lower() == cleaned),
@@ -95,6 +162,7 @@ def create_order(customer_name, customers_dict):
 
 
 def book_tickets(order, movies_dict, movie_title, showtime_index, num_tickets):
+    """Select movie/showtime and reserve ticket count in the draft order."""
     if order is None:
         print("Error: No active order.")
         return False
@@ -131,6 +199,7 @@ def book_tickets(order, movies_dict, movie_title, showtime_index, num_tickets):
 
 
 def add_snack_to_order(order, snack_menu_dict, item_name, quantity):
+    """Add a snack bar item and quantity to the draft order."""
     if order is None:
         print("Error: No active order.")
         return False
@@ -153,185 +222,128 @@ def add_snack_to_order(order, snack_menu_dict, item_name, quantity):
     return True
 
 
-def print_all_objects(fee_rates, menu, movies_dict, customers_dict, active_order):
-    """Print the contents of all main data structures during testing."""
-    print("\n" + "=" * 50)
-    print("CURRENT STATE OF ALL OBJECTS")
-    print("=" * 50)
-
-    print("\n--- FEE_RATES (tuple) ---")
-    print(fee_rates)
-
-    print("\n--- snack_menu (dict) ---")
-    pprint.pprint(menu)
-
-    print("\n--- movies (dict) ---")
-    pprint.pprint(movies_dict)
-
-    print("\n--- customers (dict) ---")
-    pprint.pprint(customers_dict)
-
-    print("\n--- active_order (dict) ---")
-    pprint.pprint(active_order)
-    print("=" * 50 + "\n")
-
+# --- STAGE 4: SUBTOTALS, RECURSIVE FEES & CHECKOUT ---
 def calculate_subtotals(order, movies_dict):
-    """
-    Compute ticket subtotal, snack subtotal (using map/lambda/reduce),
-    and combined subtotal for an order.
-    """
-    ticket_subtotal = 0.0
-    if order.get("movie") and order.get("showtime_idx") is not None and order.get("tickets", 0) > 0:
-        _start_time, ticket_price, _seats_left = movies_dict[order["movie"]]["showtimes"][
-            order["showtime_idx"]
-        ]
-        ticket_subtotal = order["tickets"] * ticket_price
+    """Compute ticket subtotal, snack subtotal, combined subtotal, and unit ticket price."""
+    movie_title = order["movie"]
+    showtime_idx = order["showtime_idx"]
+    tickets = order["tickets"]
 
-    snack_line_totals = list(
-        map(lambda snack: snack[1] * snack[2], order.get("snacks", []))
-    )
-    snack_subtotal = (
-        reduce(lambda acc, line_total: acc + line_total, snack_line_totals, 0.0)
-        if snack_line_totals
-        else 0.0
-    )
+    start_time, ticket_unit_price, _seats_left = movies_dict[movie_title]["showtimes"][
+        showtime_idx
+    ]
+    ticket_subtotal = round(tickets * ticket_unit_price, 2)
 
-    subtotal = ticket_subtotal + snack_subtotal
+    snack_subtotal = round(
+        reduce(
+            lambda acc, item: acc + (item[1] * item[2]),
+            order.get("snacks", []),
+            0.0,
+        ),
+        2,
+    )
+    subtotal = round(ticket_subtotal + snack_subtotal, 2)
+
     return {
+        "start_time": start_time,
+        "ticket_unit_price": ticket_unit_price,
         "ticket_subtotal": ticket_subtotal,
         "snack_subtotal": snack_subtotal,
         "subtotal": subtotal,
     }
 
 
-def apply_fees_recursive(amount, rates, fee_index=0, breakdown=None):
+def apply_fees_recursive(amount, rates, idx=0):
     """
-    Recursively apply each fee rate in `rates` to the running total:
-    new_amount = running_amount * (1 + rate).
-    Returns (final_total, breakdown_list).
+    Recursively apply sequential percentage fees to the running total.
+    Returns (final_total, fee_breakdown_list).
     """
-    if breakdown is None:
-        breakdown = []
+    if idx >= len(rates):
+        return round(amount, 2), []
 
-    # Base case: all fee rates have been applied
-    if fee_index >= len(rates):
-        return amount, breakdown
+    rate = rates[idx]
+    fee_amount = round(amount * rate, 2)
+    next_amount = round(amount + fee_amount, 2)
+    final_total, rest = apply_fees_recursive(next_amount, rates, idx + 1)
+    return final_total, [(rate, fee_amount)] + rest
 
-    rate = rates[fee_index]
-    fee_amount = amount * rate
-    updated_amount = amount + fee_amount
-    breakdown.append((rate, fee_amount, updated_amount))
 
-    # Recursive step: pass updated running total and next index
-    return apply_fees_recursive(updated_amount, rates, fee_index + 1, breakdown)
+def print_receipt(order, subtotals, fee_breakdown, total_due):
+    """Print an itemized receipt for a completed order."""
+    print("\n" + "=" * 48)
+    print("CINEMA & SNACK BAR RECEIPT")
+    print("=" * 48)
+    print(f"Customer:       {order['customer']}")
+    print(f"Movie:          {order['movie']} ({subtotals['start_time']})")
+    print(
+        f"Tickets:        {order['tickets']} x ${subtotals['ticket_unit_price']:.2f}"
+        f"{'':10}${subtotals['ticket_subtotal']:7.2f}"
+    )
+    for item_name, qty, unit_price in order.get("snacks", []):
+        line_total = qty * unit_price
+        label = f"{item_name} (x{qty})"
+        print(f"{label:32}${unit_price:6.2f}  ${line_total:7.2f}")
+
+    print("-" * 48)
+    print(f"{'Subtotal':32}${'':8}${subtotals['subtotal']:7.2f}")
+    for rate, fee_amount in fee_breakdown:
+        pct_label = f"Fee ({rate * 100:.0f}%)"
+        print(f"{pct_label:32}${'':8}${fee_amount:7.2f}")
+    print(f"{'TOTAL DUE':32}${'':8}${total_due:7.2f}")
+    print("=" * 48)
 
 
 def checkout_order(order, movies_dict, customers_dict, fee_rates=FEE_RATES):
     """
-    Finalize the order: update seat counts & tickets_sold, compute totals/fees,
-    save to customer history, and print a formatted receipt.
+    Finalize an order: verify seat availability, compute totals and fees,
+    print receipt, update showtime seats & tickets_sold, and record history.
     """
-    if order is None:
-        print("Error: No active order to check out.")
+    movie_title = order.get("movie")
+    showtime_idx = order.get("showtime_idx")
+    tickets_count = order.get("tickets", 0)
+    customer_name = order.get("customer")
+
+    if not movie_title or showtime_idx is None or tickets_count <= 0:
+        print("Error: Order has no valid movie or ticket selection.")
         return None
 
-    has_tickets = (
-        order.get("movie") is not None
-        and order.get("showtime_idx") is not None
-        and order.get("tickets", 0) > 0
-    )
-    has_snacks = len(order.get("snacks", [])) > 0
-
-    if not has_tickets and not has_snacks:
-        print("Error: Order is empty. Book tickets or add snacks first.")
+    if customer_name not in customers_dict:
+        print(f"Error: Customer '{customer_name}' not found.")
         return None
 
-    # Update seats_left and tickets_sold if tickets were booked
-    showtime_info = None
-    if has_tickets:
-        movie_title = order["movie"]
-        showtime_idx = order["showtime_idx"]
-        num_tickets = order["tickets"]
-        showtimes = movies_dict[movie_title]["showtimes"]
-        start_time, price, seats_left = showtimes[showtime_idx]
-
-        if num_tickets > seats_left:
-            print(f"Error: Seats changed; only {seats_left} left for '{movie_title}'.")
-            return None
-
-        showtimes[showtime_idx] = (start_time, price, seats_left - num_tickets)
-        movies_dict[movie_title]["tickets_sold"] += num_tickets
-        showtime_info = (start_time, price)
+    showtimes = movies_dict[movie_title]["showtimes"]
+    start_time, price, seats_left = showtimes[showtime_idx]
+    if tickets_count > seats_left:
+        print(
+            f"Error: Insufficient seats at checkout ({seats_left} left, {tickets_count} requested)."
+        )
+        return None
 
     subtotals = calculate_subtotals(order, movies_dict)
-    final_total, fee_breakdown = apply_fees_recursive(subtotals["subtotal"], fee_rates)
+    total_due, fee_breakdown = apply_fees_recursive(subtotals["subtotal"], fee_rates)
 
-    receipt_record = {
-        "customer": order["customer"],
-        "movie": order["movie"],
-        "showtime": showtime_info[0] if showtime_info else None,
-        "tickets": order["tickets"],
-        "snacks": list(order["snacks"]),
-        "ticket_subtotal": round(subtotals["ticket_subtotal"], 2),
-        "snack_subtotal": round(subtotals["snack_subtotal"], 2),
-        "subtotal": round(subtotals["subtotal"], 2),
-        "fees": [
-            {
-                "rate": rate,
-                "amount": round(fee_amt, 2),
-                "running_total": round(run_tot, 2),
-            }
-            for rate, fee_amt, run_tot in fee_breakdown
-        ],
-        "total": round(final_total, 2),
+    # Commit inventory and customer history changes
+    showtimes[showtime_idx] = (start_time, price, seats_left - tickets_count)
+    movies_dict[movie_title]["tickets_sold"] += tickets_count
+
+    completed_record = {
+        "movie": movie_title,
+        "showtime": start_time,
+        "tickets": tickets_count,
+        "snacks": list(order.get("snacks", [])),
+        "subtotal": subtotals["subtotal"],
+        "fees": fee_breakdown,
+        "total": total_due,
     }
+    customers_dict[customer_name].append(completed_record)
 
-    customers_dict[order["customer"]].append(receipt_record)
-    print_receipt(receipt_record)
-    return receipt_record
-
-
-def print_receipt(receipt):
-    """Print a clean, column-aligned receipt."""
-    line_width = 48
-    print("\n" + "=" * line_width)
-    print(f"{'CINEMA & SNACK BAR RECEIPT':^{line_width}}")
-    print("=" * line_width)
-    print(f"{'Customer:':<16}{receipt['customer']}")
-
-    if receipt["movie"]:
-        print(f"{'Movie:':<16}{receipt['movie']} ({receipt['showtime']})")
-        print(
-            f"{'Tickets:':<16}{receipt['tickets']} x "
-            f"${receipt['ticket_subtotal'] / receipt['tickets']:.2f}"
-            f"{'':>10}${receipt['ticket_subtotal']:>6.2f}"
-        )
-
-    for item_name, qty, unit_price in receipt["snacks"]:
-        line_total = qty * unit_price
-        label = f"{item_name} (x{qty})"
-        print(f"{label:<28}${unit_price:>5.2f}  ${line_total:>6.2f}")
-
-    print("-" * line_width)
-    print(f"{'Subtotal':<38}${receipt['subtotal']:>8.2f}")
-
-    fee_labels = ["Service Fee", "Booking Fee", "City Tax"]
-    for idx, fee in enumerate(receipt["fees"]):
-        label = fee_labels[idx] if idx < len(fee_labels) else f"Fee {idx + 1}"
-        pct = fee["rate"] * 100
-        full_label = f"{label} ({pct:.0f}%)"
-        print(f"{full_label:<38}${fee['amount']:>8.2f}")
-
-    print("=" * line_width)
-    print(f"{'TOTAL DUE':<38}${receipt['total']:>8.2f}")
-    print("=" * line_width + "\n")
+    print_receipt(order, subtotals, fee_breakdown, total_due)
+    return completed_record
 
 
+# --- STAGE 5: CUSTOMER HISTORY & POPULARITY REPORT ---
 def view_customer_history(customers_dict, customer_name):
-    """
-    Display past orders for the specified customer.
-    Prints a warning if the customer is not found.
-    """
+    """Display past orders for the specified customer."""
     cleaned = customer_name.strip().lower()
     matched_name = next(
         (name for name in customers_dict if name.lower() == cleaned),
@@ -365,18 +377,24 @@ def view_customer_history(customers_dict, customer_name):
 
 
 def generate_popularity_report(movies_dict):
-    """
-    Sort movies by total tickets sold in descending order
-    and print the popularity report.
-    """
+    """Sort movies by total tickets sold in descending order and print report."""
     ranked_movies = sorted(
         movies_dict.items(),
         key=lambda item: item[1].get("tickets_sold", 0),
         reverse=True,
     )
 
+    print("\n--- Movie Popularity Report (by Tickets Sold) ---")
+    for rank, (title, info) in enumerate(ranked_movies, start=1):
+        tickets_sold = info.get("tickets_sold", 0)
+        print(f"{rank}. {title}: {tickets_sold} ticket(s) sold")
+
+    return ranked_movies
+
+
+# --- CONSOLE INPUT & GUIDED ORDER TRANSACTION ---
 def read_int(prompt):
-    """Safely read an integer from user input; return None on invalid input."""
+    """Safely read an integer from console input."""
     raw = input(prompt).strip()
     try:
         return int(raw)
@@ -386,98 +404,176 @@ def read_int(prompt):
 
 
 def read_float(prompt):
-    """Safely read a floating-point number from user input; return None on invalid input."""
+    """Safely read a float from console input."""
     raw = input(prompt).strip()
     try:
         return float(raw)
     except ValueError:
-        print("Error: Please enter a valid number (e.g., 9.50).")
+        print("Error: Please enter a valid number.")
         return None
 
 
-def parse_showtimes_input(raw_showtimes):
+def parse_showtimes_input(raw_text):
     """
-    Parse showtimes formatted as '18:00,8.50,40; 21:00,11.00,30'
-    into a list of (start_time, price, seats_left) tuples.
-    Returns None if any entry is malformed.
+    Parse showtimes in format 'HH:MM,price,seats; HH:MM,price,seats'.
+    Returns a list of (str, float, int) tuples or None on error.
     """
-    entries = [part.strip() for part in raw_showtimes.split(";") if part.strip()]
-    if not entries:
-        print("Error: Please enter at least one showtime.")
+    parts = [chunk.strip() for chunk in raw_text.split(";") if chunk.strip()]
+    if not parts:
+        print("Error: Please provide at least one showtime.")
         return None
 
     parsed = []
-    for entry in entries:
-        fields = [f.strip() for f in entry.split(",")]
+    for chunk in parts:
+        fields = [f.strip() for f in chunk.split(",")]
         if len(fields) != 3:
             print(
-                f"Error: Invalid showtime format '{entry}'. Use HH:MM,price,seats."
+                f"Error: Invalid showtime '{chunk}'. Use format HH:MM,price,seats."
             )
             return None
-
         start_time, price_str, seats_str = fields
-        if not start_time:
-            print("Error: Showtime start time cannot be empty.")
-            return None
-
         try:
             price = float(price_str)
             seats = int(seats_str)
         except ValueError:
-            print(
-                f"Error: Price and seat count must be valid numbers in '{entry}'."
-            )
+            print(f"Error: Non-numeric price or seats in '{chunk}'.")
             return None
-
-        if price < 0 or seats <= 0:
-            print(
-                f"Error: Price must be >= 0 and seats must be > 0 in '{entry}'."
-            )
-            return None
-
         parsed.append((start_time, price, seats))
 
     return parsed
 
 
-def display_movies_summary(movies_dict):
-    """Print available movies and their showtimes for staff reference."""
-    if not movies_dict:
-        print("No movies currently in the system.")
+def prompt_yes_no(prompt):
+    """Ask a yes/no question and return True for yes, False for no."""
+    while True:
+        answer = input(prompt).strip().lower()
+        if answer in ("y", "yes", "e", "evet"):
+            return True
+        if answer in ("n", "no", "h", "hayir", "hayır"):
+            return False
+        print("Error: Please enter 'y' (yes) or 'n' (no).")
+
+
+def rollback_order_snapshot(
+    movies_dict,
+    customers_dict,
+    customer_name,
+    movie_title,
+    showtime_idx,
+    snapshot,
+):
+    """Restore pre-checkout state if committing an order fails."""
+    if movie_title and showtime_idx is not None:
+        movies_dict[movie_title]["showtimes"][showtime_idx] = snapshot["showtime"]
+        movies_dict[movie_title]["tickets_sold"] = snapshot["tickets_sold"]
+
+    if not snapshot["had_customer"]:
+        customers_dict.pop(customer_name, None)
+    else:
+        del customers_dict[customer_name][snapshot["prev_orders_len"] :]
+
+
+def process_guided_order(movies_dict, snack_menu_dict, customers_dict, fee_rates):
+    """
+    Guide staff through a complete order transaction (customer -> movie/tickets ->
+    optional snacks -> payment confirmation) before committing changes, with
+    rollback if cancelled or if an error occurs mid-commit.
+    """
+    print("\n--- NEW ORDER TRANSACTION ---")
+
+    # 1. Customer step
+    customer_name = input("Customer name (or 'cancel' to abort): ").strip()
+    if not customer_name or customer_name.lower() == "cancel":
+        print("Order cancelled. Returning to main menu.")
         return
 
-    print("\n--- Currently Showing ---")
-    for title, info in movies_dict.items():
-        genres_str = ", ".join(sorted(info["genres"]))
-        print(f"* {title} [{genres_str}] (Tickets sold: {info['tickets_sold']})")
-        for idx, (time_str, price, seats) in enumerate(info["showtimes"]):
-            print(f"    [{idx}] {time_str} - ${price:.2f} ({seats} seats left)")
-
-
-def display_snack_menu(menu_dict):
-    """Print available snack bar items and prices."""
-    print("\n--- Snack Bar Menu ---")
-    for item, price in menu_dict.items():
-        print(f"* {item}: ${price:.2f}")
-
-def register_customer(customers_dict, customer_name):
-    """Register a new customer in customers_dict with an empty order history."""
-    cleaned_name = customer_name.strip()
-    if not cleaned_name:
-        print("Error: Customer name cannot be empty.")
-        return False
-
-    existing = next(
-        (name for name in customers_dict if name.lower() == cleaned_name.lower()),
+    matched_customer = next(
+        (name for name in customers_dict if name.lower() == customer_name.lower()),
         None,
     )
-    if existing is not None:
-        print(f"Error: Customer '{existing}' is already registered.")
-        return False
+    is_new_customer = False
+    if matched_customer is None:
+        if prompt_yes_no(
+            f"Customer '{customer_name}' not found. Register as new customer? (y/n): "
+        ):
+            matched_customer = customer_name
+            is_new_customer = True
+        else:
+            print("Order cancelled. Returning to main menu.")
+            return
 
-    customers_dict[cleaned_name] = []
-    print(f"Customer '{cleaned_name}' registered successfully.")
-    return True
+    draft_order = {
+        "customer": matched_customer,
+        "movie": None,
+        "showtime_idx": None,
+        "tickets": 0,
+        "snacks": [],
+    }
+
+    # 2. Movie & ticket selection step
+    while True:
+        display_movies_summary(movies_dict)
+        movie_title = input("Select movie title (or 'cancel' to abort): ").strip()
+        if movie_title.lower() == "cancel":
+            print("Order cancelled (rolled back). No changes saved.")
+            return
+
+        showtime_idx = read_int("Showtime index (e.g., 0): ")
+        num_tickets = read_int("Number of tickets: ")
+        if showtime_idx is None or num_tickets is None:
+            continue
+
+        if book_tickets(
+            draft_order, movies_dict, movie_title, showtime_idx, num_tickets
+        ):
+            print(
+                f"Selected {num_tickets} ticket(s) for '{draft_order['movie']}'."
+            )
+            break
+
+    # 3. Optional snack bar loop
+    while prompt_yes_no("Would you like to add a snack? (y/n): "):
+        display_snack_menu(snack_menu_dict)
+        item_name = input("Snack name: ").strip()
+        quantity = read_int("Quantity: ")
+        if quantity is not None:
+            if add_snack_to_order(draft_order, snack_menu_dict, item_name, quantity):
+                print(f"Added {quantity} x {item_name}.")
+
+    # 4. Payment confirmation -> Commit or Rollback
+    if not prompt_yes_no("Complete payment and finalize order? (y/n): "):
+        print("Payment not completed. Order rolled back — no records written.")
+        return
+
+    selected_movie = draft_order["movie"]
+    selected_idx = draft_order["showtime_idx"]
+    snapshot = {
+        "showtime": movies_dict[selected_movie]["showtimes"][selected_idx],
+        "tickets_sold": movies_dict[selected_movie]["tickets_sold"],
+        "had_customer": matched_customer in customers_dict,
+        "prev_orders_len": len(customers_dict.get(matched_customer, [])),
+    }
+
+    try:
+        if is_new_customer:
+            customers_dict[matched_customer] = []
+
+        receipt = checkout_order(
+            draft_order, movies_dict, customers_dict, fee_rates
+        )
+        if receipt is None:
+            raise RuntimeError("Checkout failed.")
+        print("Order completed and saved successfully!")
+    except Exception as exc:
+        rollback_order_snapshot(
+            movies_dict,
+            customers_dict,
+            matched_customer,
+            selected_movie,
+            selected_idx,
+            snapshot,
+        )
+        print(f"Transaction rolled back due to error: {exc}")
 
 
 def run_console_menu(
@@ -487,32 +583,18 @@ def run_console_menu(
     fee_rates=FEE_RATES,
 ):
     """Run the interactive front-desk console menu."""
-    active_order = None
-
     while True:
         print("\n" + "=" * 48)
         print("DOWNTOWN CINEMA - FRONT DESK SYSTEM")
         print("=" * 48)
-        if active_order:
-            movie_label = active_order["movie"] or "None selected"
-            print(
-                f"Active Order: {active_order['customer']} | "
-                f"Movie: {movie_label} | Tickets: {active_order['tickets']} | "
-                f"Snacks: {len(active_order['snacks'])} item(s)"
-            )
-        else:
-            print("Active Order: None")
-
         print("1. Add Movie")
         print("2. Find Movies by Genre")
         print("3. Find Movies by Max Price")
-        print("4. Register New Customer")
-        print("5. Start New Order")
-        print("6. Book Tickets")
-        print("7. Add Snack to Order")
-        print("8. Checkout Order")
-        print("9. View Customer History")
-        print("10. Popularity Report")
+        print("4. View All Movies & Showtimes")
+        print("5. View Snack Bar Menu")
+        print("6. New Order (Guided Checkout)")
+        print("7. View Customer History")
+        print("8. Popularity Report")
         print("0. Exit")
 
         choice = input("Select an option: ").strip()
@@ -551,66 +633,21 @@ def run_console_menu(
                         print(f"No movies found with tickets <= ${max_price:.2f}.")
 
             elif choice == "4":
-                customer_name = input("New customer name: ").strip()
-                register_customer(customers_dict, customer_name)
+                display_movies_summary(movies_dict)
 
             elif choice == "5":
-                customer_name = input("Customer name: ").strip()
-                new_order = create_order(customer_name, customers_dict)
-                if new_order is not None:
-                    active_order = new_order
-                    print(f"Started order for {active_order['customer']}.")
+                display_snack_menu(snack_menu_dict)
 
             elif choice == "6":
-                if active_order is None:
-                    print("Error: Start an order first (option 5).")
-                    continue
-                display_movies_summary(movies_dict)
-                movie_title = input("Movie title: ").strip()
-                showtime_idx = read_int("Showtime index (e.g., 0): ")
-                num_tickets = read_int("Number of tickets: ")
-                if showtime_idx is not None and num_tickets is not None:
-                    if book_tickets(
-                        active_order, movies_dict, movie_title, showtime_idx, num_tickets
-                    ):
-                        print(
-                            f"Reserved {num_tickets} ticket(s) for "
-                            f"{active_order['movie']} in active order."
-                        )
+                process_guided_order(
+                    movies_dict, snack_menu_dict, customers_dict, fee_rates
+                )
 
             elif choice == "7":
-                if active_order is None:
-                    print("Error: Start an order first (option 5).")
-                    continue
-                display_snack_menu(snack_menu_dict)
-                item_name = input("Snack name: ").strip()
-                quantity = read_int("Quantity: ")
-                if quantity is not None:
-                    if add_snack_to_order(
-                        active_order, snack_menu_dict, item_name, quantity
-                    ):
-                        print(f"Added {quantity} x {item_name} to active order.")
-
-            elif choice == "8":
-                if active_order is None:
-                    print("Error: No active order to check out.")
-                    continue
-                if not active_order.get("movie") or active_order.get("tickets", 0) <= 0:
-                    print(
-                        "Error: Cannot check out an order with no movie/tickets selected."
-                    )
-                    continue
-                receipt = checkout_order(
-                    active_order, movies_dict, customers_dict, fee_rates
-                )
-                if receipt is not None:
-                    active_order = None
-
-            elif choice == "9":
                 customer_name = input("Customer name: ").strip()
                 view_customer_history(customers_dict, customer_name)
 
-            elif choice == "10":
+            elif choice == "8":
                 generate_popularity_report(movies_dict)
 
             elif choice == "0":
@@ -618,18 +655,14 @@ def run_console_menu(
                 break
 
             else:
-                print("Error: Invalid menu option. Please choose 0-10.")
+                print("Error: Invalid menu option. Please choose 0-8.")
 
         except Exception as exc:
             print(f"Unexpected error handled safely: {exc}")
+
 
 if __name__ == "__main__":
     try:
         run_console_menu()
     except KeyboardInterrupt:
-        print("\nProgram interrupted. Goodbye!")
-
- 
-
-
-
+        print("\nSession interrupted. Goodbye!")
