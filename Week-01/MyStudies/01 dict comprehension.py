@@ -27,3 +27,8 @@ budget_sessions = {
     name: price for name, price in ticket_prices.items() if price <= 10.0
 }
 print(budget_sessions)  # {'Sabah': 8.5, 'Öğlen': 10.0}
+
+#dict sirayla yazdirma
+dict2 = {"Ali": "Baskan", "Veli": "Yardimci", "Deli": "Maraba"}
+for idx, (k, v) in enumerate(dict2.items(), start=1):
+    print(f"{idx}. {k} - {v}")
