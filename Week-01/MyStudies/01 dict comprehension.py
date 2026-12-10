@@ -5,7 +5,7 @@
 # Sol taraftaki ifade anahtarı (key), 
 # sağ taraftaki ifade değeri (value) belirler
 
-Sol taraftaki ifade anahtarı (key), sağ taraftaki ifade değeri (value) belirler.
+#Sol taraftaki ifade anahtarı (key), sağ taraftaki ifade değeri (value) belirler.
 prices = [8.5, 11.0, 12.5]
 indexed_prices = {f"Seans {i + 1}": price for i, price in enumerate(prices)}
 print(indexed_prices)
