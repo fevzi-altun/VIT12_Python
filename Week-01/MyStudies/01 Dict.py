@@ -96,6 +96,7 @@ def safe_delete_key(lab: DictMethodLab, key: str) -> None:
 
 
 def run_dunder_demo() -> None:
+  
   """Run examples for [], 'in', assignment, and deletion."""
   lab = DictMethodLab({"BK-101": "Python Fundamentals"})
 
@@ -114,5 +115,4 @@ def run_dunder_demo() -> None:
   print("Final state:", lab.data)
 
 
-
-  run_dunder_demo()
+run_dunder_demo()
