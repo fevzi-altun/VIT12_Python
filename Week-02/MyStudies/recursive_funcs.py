@@ -17,3 +17,5 @@ def ters_çevir(s):
         print(s[0])
 
 ters_çevir('Fevzi first recursive function')
+
+# github desktop check
