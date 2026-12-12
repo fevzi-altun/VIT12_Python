@@ -16,4 +16,4 @@ def ters_çevir(s):
         ters_çevir(s[1:])
         print(s[0])
 
-ters_çevir('istihza')
+ters_çevir('Fevzi first recursive function')
