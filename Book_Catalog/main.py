@@ -14,6 +14,7 @@ from catalog_core import (
 )
 from sqlite_repository import SqliteCatalogRepository
 
+from fastapi import Response
 
 app = FastAPI(title="Book Catalog API", version="1.0.0")
 
@@ -192,3 +193,8 @@ def get_summary(
         total_borrowed_copies=catalog.total_borrowed_copies,
         audit_count=repo.get_audit_count(),
     )
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> Response:
+    return Response(status_code=204)
