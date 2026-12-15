@@ -1,0 +1,4 @@
+ilk satır file
+Bu bir dosyadır
+
+burası da üçüncü değil dördüncü satır
