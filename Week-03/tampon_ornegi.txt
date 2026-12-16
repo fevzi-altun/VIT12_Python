@@ -1,0 +1,3 @@
+Merhaba tampon_ornegi.txt!
+Bu satırlar önce metin akışı/tampon üzerinden geçiyor.
+[detach sonrasi dogrudan yazilan bayt satiri]
