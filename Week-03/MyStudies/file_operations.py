@@ -61,18 +61,16 @@ print("Kırpılmış dosya içeriği:", repr(f.read()))
 
 # detach(): TextIOWrapper'ın altındaki ikili (binary) tamponu ayırır ve döndürür
 # Dikkat: detach() çağrıldıktan sonra metin akışı 'f' artık kullanılamaz hale gelir!
-ikili_tampon = f.detach()
-print("detach() ile ayrılan ikili tampon:", type(ikili_tampon))
-
-# İkili tamponu kapatıp temizleyelim
-ikili_tampon.close()
-print("İkili tampon kapalı mı?:", ikili_tampon.closed)
-
-# close(): Açık dosyayı kapatır; zaten kapalıysa hiçbir etkisi yoktur
+# Önce metin akışını kapatmak istiyorsak detach'ten ÖNCE yapmalıyız:
 f.close()
-f.close()  # İkinci çağrı hata vermez, etkisizdir
+f.close()  # İkinci çağrı etkisizdir ve hata vermez
 print("Metin akışı 'f' kapalı mı?:", f.closed)
 
-# İsteğe bağlı temizlik (örnek dosyayı silmek istersen)
-if os.path.exists(dosya_yolu):
-    os.remove(dosya_yolu)
+# detach() örneğini göstermek için ayrı bir dosya/akış açalım:
+f2 = open(dosya_yolu, mode="r+b")  # veya mode="w+", encoding="utf-8"
+ikili_tampon = f2.detach()
+print("detach() ile ayrılan ikili tampon:", type(ikili_tampon))
+
+# Artık f2 ayrıldığı için yalnızca ikili_tampon üzerinden kapatma yapılır:
+ikili_tampon.close()
+print("İkili tampon kapalı mı?:", ikili_tampon.closed)
