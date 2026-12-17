@@ -30,12 +30,29 @@ def _prompt_author(suggested_author=None):
 def add_book(books):
     """Prompt the user for book details and append to the library."""
     title = input("Title: ").strip()
-    author = input("Author: ").strip()
-    year = _prompt_year()
-    genre = input("Genre: ").strip()
-
     if not title:
         title = "Untitled"
+
+    suggestion = None
+    if title != "Untitled":
+        print("Looking up book details online...")
+        suggestion = api_lookup.lookup_book(title)
+        if suggestion:
+            found_author = suggestion.get("author") or "N/A"
+            found_year = (
+                suggestion.get("year") if suggestion.get("year") is not None else "N/A"
+            )
+            print(
+                f"Found online -> Author: {found_author}, Year: {found_year} (press Enter to accept)"
+            )
+
+    suggested_author = suggestion.get("author", "") if suggestion else ""
+    suggested_year = suggestion.get("year") if suggestion else None
+
+    author = _prompt_author(suggested_author)
+    year = _prompt_year(suggested_year)
+    genre = input("Genre: ").strip()
+
     if not author:
         author = "Unknown"
     if not genre:
