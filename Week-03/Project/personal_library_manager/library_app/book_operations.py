@@ -18,7 +18,6 @@ def _prompt_year():
         except ValueError:
             print("Invalid year. Please enter a number (e.g., 1965).")
 
-
 def add_book(books):
     """Prompt the user for book details and append to the library."""
     title = input("Title: ").strip()
