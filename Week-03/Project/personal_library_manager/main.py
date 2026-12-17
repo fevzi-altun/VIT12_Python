@@ -47,13 +47,34 @@ def _handle_import(books):
     print(f"Imported {len(imported)} book(s) and saved!")
     return True
 
-
-
-
 def main():
     """Run the main application loop."""
-    # TODO: Load library on startup and save after every change
-    pass
+    books = file_handler.load_library(DATA_FILE)
+    file_handler.save_library(DATA_FILE, books)
+
+    while True:
+        choice = main_menu()
+
+        if choice == "1":
+            book_operations.add_book(books)
+            file_handler.save_library(DATA_FILE, books)
+        elif choice == "2":
+            book_operations.view_books(books)
+        elif choice == "3":
+            book_operations.search_books(books)
+        elif choice == "4":
+            if book_operations.delete_book(books):
+                file_handler.save_library(DATA_FILE, books)
+        elif choice == "5":
+            _handle_export(books)
+        elif choice == "6":
+            if _handle_import(books):
+                file_handler.save_library(DATA_FILE, books)
+        elif choice == "7":
+            print("Goodbye!")
+            break
+        else:
+            print("Invalid option. Please choose a number from 1 to 7.")
 
 
 if __name__ == "__main__":
