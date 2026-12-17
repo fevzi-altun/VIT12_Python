@@ -71,20 +71,25 @@ def search_books(books):
         print(f"{title:<25} {author:<25} {year:<6} {genre}")
 
 
-
-def view_books(books):
-    """Display all books in a readable, aligned format."""
-    # TODO: Handle empty library case
-    pass
-
-
-def search_books(books):
-    """Search books by title or author (case-insensitive)."""
-    # TODO: Match search term against title and author
-    pass
-
-
 def delete_book(books):
     """Delete a book matching the given title."""
-    # TODO: Inform the user if no matching book is found
-    pass
+    if not books:
+        print("\nYour library is empty. Nothing to delete.")
+        return
+
+    target_title = input("Enter the title of the book to delete: ").strip()
+    if not target_title:
+        print("Please enter a title.")
+        return
+
+    target_lower = target_title.lower()
+    for index, book in enumerate(books):
+        if str(book.get("title", "")).lower() == target_lower:
+            removed = books.pop(index)
+            print(f"Deleted '{removed.get('title', target_title)}'.")
+            return True
+
+    print(f"No book found with title '{target_title}'.")
+    return False
+
+
