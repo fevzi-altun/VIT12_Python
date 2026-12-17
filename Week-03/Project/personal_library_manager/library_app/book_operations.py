@@ -1,14 +1,18 @@
 """Core operations for managing the in-memory book collection."""
-
+from datetime import datetime
 
 def _prompt_year():
     """Prompt the user for a valid integer publication year."""
+    current_year = datetime.now().year
     while True:
         raw_year = input("Year: ").strip()
         try:
             year = int(raw_year)
             if year < 0:
                 print("Please enter a non-negative year.")
+                continue
+            if year > current_year:
+                print(f"Year cannot be in the future (must be {current_year} or earlier).")
                 continue
             return year
         except ValueError:
