@@ -2,8 +2,48 @@
 
 import requests
 
+OPEN_LIBRARY_SEARCH_URL = "https://openlibrary.org/search.json"
 
-def lookup_book(title):
-    """Fetch author and publication year for a book title from Open Library."""
-    # TODO: Query https://openlibrary.org/search.json with error handling
-    pass
+
+def lookup_book(title, timeout=5):
+    """Fetch author and publication year for a book title from Open Library.
+
+    Returns a dict with 'author' and 'year' (int or None), or None if
+    not found or if a network/parsing error occurs.
+    """
+    cleaned_title = (title or "").strip()
+    if not cleaned_title:
+        return None
+
+    try:
+        response = requests.get(
+            OPEN_LIBRARY_SEARCH_URL,
+            params={"title": cleaned_title, "limit": 5},
+            timeout=timeout,
+        )
+        response.raise_for_status()
+        payload = response.json()
+    except requests.exceptions.RequestException as exc:
+        print(f"Network lookup failed ({exc}). Falling back to manual entry.")
+        return None
+    except ValueError:
+        print("Could not read API response. Falling back to manual entry.")
+        return None
+
+    docs = payload.get("docs") or []
+    if not docs:
+        print(f"No online match found for '{cleaned_title}'. Please enter details manually.")
+        return None
+
+    top_doc = docs[0]
+    authors = top_doc.get("author_name") or []
+    author = str(authors[0]).strip() if authors else ""
+
+    raw_year = top_doc.get("first_publish_year")
+    year = int(raw_year) if isinstance(raw_year, int) and raw_year > 0 else None
+
+    if not author and year is None:
+        print(f"No author or year found for '{cleaned_title}'. Please enter details manually.")
+        return None 
+    return {"author": author, "year": year}
+
