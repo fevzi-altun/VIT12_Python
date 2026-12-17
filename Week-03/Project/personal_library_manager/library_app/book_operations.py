@@ -70,6 +70,21 @@ def search_books(books):
         genre = str(book.get("genre", ""))
         print(f"{title:<25} {author:<25} {year:<6} {genre}")
 
+def view_books(books):
+    """Display all books in a readable, aligned format."""
+    if not books:
+        print("\nYour library is currently empty.")
+        return
+
+    count = len(books)
+    label = "book" if count == 1 else "books"
+    print(f"\n--- Your Library ({count} {label}) ---")
+    for book in books:
+        title = str(book.get("title", ""))
+        author = str(book.get("author", ""))
+        year = str(book.get("year", ""))
+        genre = str(book.get("genre", ""))
+        print(f"{title:<25} {author:<25} {year:<6} {genre}")
 
 def delete_book(books):
     """Delete a book matching the given title."""
