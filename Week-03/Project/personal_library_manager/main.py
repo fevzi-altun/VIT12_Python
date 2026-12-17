@@ -31,7 +31,21 @@ def _handle_export(books):
     if file_handler.export_to_csv(books, filepath):
         print(f"Library exported to '{filepath}'.")
 
+def _handle_import(books):
+    """Prompt for a CSV file path and import valid books into the library."""
+    filepath = input("Enter CSV file path to import: ").strip()
+    if not filepath:
+        print("File path cannot be empty.")
+        return
 
+    imported = file_handler.import_from_csv(filepath)
+    if not imported:
+        print("No books imported.")
+        return False
+
+    books.extend(imported)
+    print(f"Imported {len(imported)} book(s) and saved!")
+    return True
 
 
 
