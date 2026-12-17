@@ -1,1 +1,20 @@
-[]
+[
+    {
+        "title": "Book 1",
+        "author": "Anna Todd",
+        "year": 2014,
+        "genre": "General"
+    },
+    {
+        "title": "Dune",
+        "author": "Frank Herbert",
+        "year": 1965,
+        "genre": "General"
+    },
+    {
+        "title": "Brain",
+        "author": "Freida McFadden",
+        "year": 2016,
+        "genre": "General"
+    }
+]

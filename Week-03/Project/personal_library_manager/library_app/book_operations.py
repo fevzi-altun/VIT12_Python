@@ -1,18 +1,28 @@
 """Core operations for managing the in-memory book collection."""
 from datetime import datetime
+from library_app import api_lookup
 
-def _prompt_year():
+def _prompt_year(suggested_year=None):
     """Prompt the user for a valid integer publication year."""
     current_year = datetime.now().year
+    prompt_text = (
+        f"Year [{suggested_year}]: " if suggested_year is not None else "Year: "
+    )
+
     while True:
-        raw_year = input("Year: ").strip()
+        raw_year = input(prompt_text).strip()
+        if not raw_year and suggested_year is not None:
+            return suggested_year
+
         try:
             year = int(raw_year)
             if year < 0:
                 print("Please enter a non-negative year.")
                 continue
             if year > current_year:
-                print(f"Year cannot be in the future (must be {current_year} or earlier).")
+                print(
+                    f"Year cannot be in the future (must be {current_year} or earlier)."
+                )
                 continue
             return year
         except ValueError:
