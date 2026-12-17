@@ -18,6 +18,15 @@ def _prompt_year():
         except ValueError:
             print("Invalid year. Please enter a number (e.g., 1965).")
 
+def _prompt_author(suggested_author=None):
+    """Prompt the user for an author name, optionally suggesting an API suggestion."""
+    prompt = "Author"
+    if suggested_author:
+        prompt += f" [{suggested_author}]"
+    prompt += ": "
+    author = input(prompt).strip()
+    return author if author else (suggested_author or "Unknown")
+
 def add_book(books):
     """Prompt the user for book details and append to the library."""
     title = input("Title: ").strip()
