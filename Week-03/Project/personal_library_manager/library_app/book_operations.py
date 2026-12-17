@@ -39,6 +39,37 @@ def add_book(books):
     print("Book added and saved!")
     return book
 
+def search_books(books):
+    """Search books by title or author (case-insensitive)."""
+    if not books:
+        print("\nYour library is empty. Nothing to search.")
+        return
+
+    term = input("Search by title or author: ").strip()
+    if not term:
+        print("Search term cannot be empty.")
+        return
+
+    needle = term.lower()
+    matches = [
+        book
+        for book in books
+        if needle in str(book.get("title", "")).lower()
+        or needle in str(book.get("author", "")).lower()
+    ]
+
+    if not matches:
+        print(f"No books found matching '{term}'.")
+        return
+
+    print(f"\n--- Search Results for '{term}' ({len(matches)}) ---")
+    for book in matches:
+        title = str(book.get("title", ""))
+        author = str(book.get("author", ""))
+        year = str(book.get("year", ""))
+        genre = str(book.get("genre", ""))
+        print(f"{title:<25} {author:<25} {year:<6} {genre}")
+
 
 
 def view_books(books):
