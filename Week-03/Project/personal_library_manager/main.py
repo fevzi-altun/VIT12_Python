@@ -17,6 +17,24 @@ def main_menu():
     print("7. Exit")
     return input("Choose an option: ").strip()
 
+def _handle_export(books):
+    """Prompt for a CSV file path and export the library."""
+    if not books:
+        print("Your library is empty. Nothing to export.")
+        return
+
+    filepath = input("Enter CSV export file path (e.g., data/library_export.csv): ").strip()
+    if not filepath:
+        print("File path cannot be empty.")
+        return
+
+    if file_handler.export_to_csv(books, filepath):
+        print(f"Library exported to '{filepath}'.")
+
+
+
+
+
 
 def main():
     """Run the main application loop."""
