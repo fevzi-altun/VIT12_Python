@@ -67,23 +67,27 @@ def _prompt_year(suggested_year=None):
 
 def add_book(books):
     """Prompt the user for book details and append to the library."""
-    title = _prompt_required_text("Title")
+    query_title = _prompt_required_text("Title")
 
     print("Looking up book details online...")
-    suggestion = api_lookup.lookup_book(title)
+    suggestion = api_lookup.lookup_book(query_title)
 
-    suggested_author = suggestion.get("author") if suggestion else None
+    suggested_title = (suggestion.get("title") or "").strip() if suggestion else ""
+    suggested_author = (suggestion.get("author") or "").strip() if suggestion else ""
     suggested_year = suggestion.get("year") if suggestion else None
-    suggested_genre = suggestion.get("genre") if suggestion else None
+    suggested_genre = (suggestion.get("genre") or "").strip() if suggestion else ""
 
     if suggestion:
-        found_author = suggested_author or "N/A"
-        found_year = suggested_year if suggested_year is not None else "N/A"
         print(
-            f"Found online -> Author: {found_author}, Year: {found_year} (press Enter to accept)"
+            f"Found online -> Title: {suggested_title or query_title}, "
+            f"Author: {suggested_author or 'N/A'}, "
+            f"Year: {suggested_year if suggested_year is not None else 'N/A'} "
+            "(press Enter to accept)"
         )
 
-    author = _prompt_required_text("Author", suggested=suggested_author)
+    # Kitabın adını da öneri olarak sor; Enter basılırsa API'nin bulduğu ad kaydedilir
+    title = _prompt_required_text("Title", suggested=suggested_title or query_title)
+    author = _prompt_required_text("Author", suggested=suggested_author or None)
     year = _prompt_year(suggested_year)
 
     if suggested_genre:

@@ -18,27 +18,27 @@
         "genre": "General"
     },
     {
-        "title": "python",
-        "author": "Mark Lutz",
-        "year": 2000,
-        "genre": "df"
-    },
-    {
-        "title": "faust",
-        "author": "Johann Wolfgang von Goethe",
-        "year": 1800,
-        "genre": "General"
-    },
-    {
         "title": "Little Prince",
         "author": "Conor Grennan",
         "year": 2010,
         "genre": "General"
     },
     {
-        "title": "Th Little Prince",
+        "title": "A day with the little prince",
         "author": "Antoine de Saint-Exupéry",
-        "year": 1995,
+        "year": 2003,
+        "genre": "General"
+    },
+    {
+        "title": "A day with the little prince",
+        "author": "Antoine de Saint-Exupéry",
+        "year": 2003,
+        "genre": "General"
+    },
+    {
+        "title": "Brainstorm",
+        "author": "Daniel J. Siegel",
+        "year": 2013,
         "genre": "General"
     }
 ]
