@@ -1,6 +1,5 @@
 import asyncio
 
-
 # 1. Özel bir Awaitable sınıf (__await__ tanımlı)
 class GeriSayimAwaitable:
     def __init__(self, saniye: int):

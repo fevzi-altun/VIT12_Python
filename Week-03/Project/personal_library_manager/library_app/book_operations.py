@@ -28,6 +28,17 @@ def _prompt_year(suggested_year=None):
         except ValueError:
             print("Invalid year. Please enter a number (e.g., 1965).")
 
+def _prompt_required_text(label, suggested=None):
+    """Prompt until a non-empty value is entered (or accept API suggestion)."""
+    prompt = f"{label} [{suggested}]: " if suggested else f"{label}: "
+    while True:
+        value = input(prompt).strip()
+        if value:
+            return value
+        if suggested:
+            return suggested
+        print(f"{label} cannot be empty. Please enter a value.")
+        
 def _prompt_author(suggested_author=None):
     """Prompt the user for an author name, optionally suggesting an API suggestion."""
     prompt = "Author"
@@ -61,8 +72,13 @@ def add_book(books):
 
     author = _prompt_author(suggested_author)
     year = _prompt_year(suggested_year)
-    genre = input("Genre: ").strip()
-
+    #genre = input("Genre: ").strip()
+    suggested_genre = suggestion.get("genre", "") if suggestion else ""
+    if suggested_genre:
+        raw_genre = input(f"Genre [{suggested_genre}]: ").strip() if suggested_genre else input("Genre: ").strip()
+        genre = raw_genre or suggested_genre or "General"
+    else:
+        genre = input("Genre: ").strip()
     if not author:
         author = "Unknown"
     if not genre:

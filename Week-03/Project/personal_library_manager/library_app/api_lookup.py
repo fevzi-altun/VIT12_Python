@@ -45,5 +45,8 @@ def lookup_book(title, timeout=5):
     if not author and year is None:
         print(f"No author or year found for '{cleaned_title}'. Please enter details manually.")
         return None 
-    return {"author": author, "year": year}
+    subjects = top_doc.get("subject") or []
+    genre = str(subjects[0]).strip() if subjects else ""
+    return {"author": author, "year": year, "genre": genre}
+    #return {"author": author, "year": year}
 
