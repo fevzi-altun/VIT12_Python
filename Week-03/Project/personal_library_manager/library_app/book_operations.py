@@ -38,51 +38,59 @@ def _prompt_required_text(label, suggested=None):
         if suggested:
             return suggested
         print(f"{label} cannot be empty. Please enter a value.")
-        
-def _prompt_author(suggested_author=None):
-    """Prompt the user for an author name, optionally suggesting an API suggestion."""
-    prompt = "Author"
-    if suggested_author:
-        prompt += f" [{suggested_author}]"
-    prompt += ": "
-    author = input(prompt).strip()
-    return author if author else (suggested_author or "Unknown")
+
+
+def _prompt_year(suggested_year=None):
+    """Prompt the user for a valid integer publication year."""
+    current_year = datetime.now().year
+    prompt = f"Year [{suggested_year}]: " if suggested_year is not None else "Year: "
+
+    while True:
+        raw_year = input(prompt).strip()
+        if not raw_year and suggested_year is not None:
+            return suggested_year
+
+        try:
+            year = int(raw_year)
+            if year < 0:
+                print("Please enter a non-negative year.")
+                continue
+            if year > current_year:
+                print(
+                    f"Year cannot be in the future (must be {current_year} or earlier)."
+                )
+                continue
+            return year
+        except ValueError:
+            print("Invalid year. Please enter a number (e.g., 1965).")
+
 
 def add_book(books):
     """Prompt the user for book details and append to the library."""
-    title = input("Title: ").strip()
-    if not title:
-        title = "Untitled"
+    title = _prompt_required_text("Title")
 
-    suggestion = None
-    if title != "Untitled":
-        print("Looking up book details online...")
-        suggestion = api_lookup.lookup_book(title)
-        if suggestion:
-            found_author = suggestion.get("author") or "N/A"
-            found_year = (
-                suggestion.get("year") if suggestion.get("year") is not None else "N/A"
-            )
-            print(
-                f"Found online -> Author: {found_author}, Year: {found_year} (press Enter to accept)"
-            )
+    print("Looking up book details online...")
+    suggestion = api_lookup.lookup_book(title)
 
-    suggested_author = suggestion.get("author", "") if suggestion else ""
+    suggested_author = suggestion.get("author") if suggestion else None
     suggested_year = suggestion.get("year") if suggestion else None
+    suggested_genre = suggestion.get("genre") if suggestion else None
 
-    author = _prompt_author(suggested_author)
+    if suggestion:
+        found_author = suggested_author or "N/A"
+        found_year = suggested_year if suggested_year is not None else "N/A"
+        print(
+            f"Found online -> Author: {found_author}, Year: {found_year} (press Enter to accept)"
+        )
+
+    author = _prompt_required_text("Author", suggested=suggested_author)
     year = _prompt_year(suggested_year)
-    #genre = input("Genre: ").strip()
-    suggested_genre = suggestion.get("genre", "") if suggestion else ""
+
     if suggested_genre:
-        raw_genre = input(f"Genre [{suggested_genre}]: ").strip() if suggested_genre else input("Genre: ").strip()
-        genre = raw_genre or suggested_genre or "General"
+        raw_genre = input(f"Genre [{suggested_genre}]: ").strip()
+        genre = raw_genre or suggested_genre
     else:
-        genre = input("Genre: ").strip()
-    if not author:
-        author = "Unknown"
-    if not genre:
-        genre = "General"
+        genre = input("Genre: ").strip() or "General"
 
     book = {
         "title": title,
@@ -93,6 +101,7 @@ def add_book(books):
     books.append(book)
     print("Book added and saved!")
     return book
+
 
 def search_books(books):
     """Search books by title or author (case-insensitive)."""
@@ -139,7 +148,7 @@ def view_books(books):
         author = str(book.get("author", ""))
         year = str(book.get("year", ""))
         genre = str(book.get("genre", ""))
-        print(f"{title:<25} {author:<25} {year:<6} {genre}")
+        print(f"{title:<30} {author:<30} {year:<6} {genre}")
 
 def delete_book(books):
     """Delete a book matching the given title."""

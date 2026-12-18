@@ -1,11 +1,5 @@
 [
     {
-        "title": "Book 1",
-        "author": "Anna Todd",
-        "year": 2014,
-        "genre": "General"
-    },
-    {
         "title": "Dune",
         "author": "Frank Herbert",
         "year": 1965,
@@ -21,6 +15,30 @@
         "title": "brainstorming",
         "author": "Daniel J. Siegel",
         "year": 2014,
+        "genre": "General"
+    },
+    {
+        "title": "python",
+        "author": "Mark Lutz",
+        "year": 2000,
+        "genre": "df"
+    },
+    {
+        "title": "faust",
+        "author": "Johann Wolfgang von Goethe",
+        "year": 1800,
+        "genre": "General"
+    },
+    {
+        "title": "Little Prince",
+        "author": "Conor Grennan",
+        "year": 2010,
+        "genre": "General"
+    },
+    {
+        "title": "Th Little Prince",
+        "author": "Antoine de Saint-Exupéry",
+        "year": 1995,
         "genre": "General"
     }
 ]
