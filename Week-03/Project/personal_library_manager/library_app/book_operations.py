@@ -146,14 +146,16 @@ def view_books(books):
 
     count = len(books)
     label = "book" if count == 1 else "books"
-    print(f"\n--- Your Library ({count} {label}) ---")
+    print(f"\n{"=" * 28} Your Library ({count} {label}) {"=" * 28}")
+    print(f"{'Title':<30} {'Author':<30} {'Year':<6} {'Genre'}")
+    print("=" * 80)
     for book in books:
         title = str(book.get("title", ""))
         author = str(book.get("author", ""))
         year = str(book.get("year", ""))
         genre = str(book.get("genre", ""))
         print(f"{title:<30} {author:<30} {year:<6} {genre}")
-
+    print("=" * 80)
 def delete_book(books):
     """Delete a book matching the given title."""
     if not books:
