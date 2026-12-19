@@ -12,3 +12,4 @@ for entry in randomList:
         print("Oops!", sys.exc_info()[0], "occurred.")
         print("Sonraki giriş")
         print()
+        
