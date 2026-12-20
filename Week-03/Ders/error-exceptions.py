@@ -27,11 +27,37 @@
 # for i in range(3):
 #     print(i)
 
-metin = "Python JAVA SQL"
-kelimeler = metin.split()
-try:
-    print([kelime.lower() for kelime in kelimeler])  # ['python', 'java', 'sql']
-    print(kelimeler.split())  # 'list' object has no attribute 'split'
+# metin = "Python JAVA SQL"
+# kelimeler = metin.split()
+# try:
+#     print([kelime.lower() for kelime in kelimeler])  # ['python', 'java', 'sql']
+#     print(kelimeler.split())  # 'list' object has no attribute 'split'
     
-except Exception as e:
-    print(f"Bir hata oluştu: {e}")
+# except Exception as e:
+#     print(f"Bir hata oluştu: {e}")
+
+# notlar = {"ada": 85, "mert": 72}
+# try:
+#     ad = input("Ad: ").strip().lower()
+#     msg = f"Adi: {ad} \nNotu: {notlar[ad]}"
+#     print("-" * 30)
+#     print(msg)
+#     print("-" * 30)
+#     #print(notlar[ad])
+# except KeyError:
+#     print(f"'{ad}' adi bulunamadı.")
+
+def ortalama(notlar: int) -> int | str:
+    try:
+        toplam = sum(notlar)
+        adet = len(notlar)
+        ortalama = toplam / adet
+        return ortalama
+    except ZeroDivisionError:
+        print("Notlar listesi boş. Ortalama hesaplanamaz.")
+        return None
+    except TypeError as e:
+        print(f"Geçersiz veri tipi: {e}. \nLütfen sayısal değerler içeren bir liste sağlayın.")
+        return None
+print(ortalama(([80, "iyi"])))
+
