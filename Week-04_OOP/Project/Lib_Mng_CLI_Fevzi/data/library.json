@@ -1,0 +1,180 @@
+{
+  "name": "TEAM-3 Library",
+  "books": [
+    {
+      "type": "Book",
+      "book_id": "BK-3AFC2F61",
+      "title": "Clean Code",
+      "author": "Robert C. Martin",
+      "publication_year": 2008,
+      "is_borrowed": false,
+      "borrowed_by": null
+    },
+    {
+      "type": "Book",
+      "book_id": "BK-03BE6042",
+      "title": "Clean Code",
+      "author": "Robert C. Martin",
+      "publication_year": 2008,
+      "is_borrowed": true,
+      "borrowed_by": "a"
+    },
+    {
+      "type": "Book",
+      "book_id": "BK-3FA0EE05",
+      "title": "1984",
+      "author": "George Orwell",
+      "publication_year": 2003,
+      "is_borrowed": false,
+      "borrowed_by": null
+    },
+    {
+      "type": "Book",
+      "book_id": "BK-7B48E915",
+      "title": "Atomic Habits",
+      "author": "James Clear",
+      "publication_year": 2018,
+      "is_borrowed": false,
+      "borrowed_by": null
+    },
+    {
+      "type": "Book",
+      "book_id": "BK-AD67163F",
+      "title": "Sapiens",
+      "author": "Yuval Noah Harari",
+      "publication_year": 2011,
+      "is_borrowed": false,
+      "borrowed_by": null
+    },
+    {
+      "type": "Novel",
+      "book_id": "NV-DDADF34E",
+      "title": "1984",
+      "author": "George Orwell",
+      "publication_year": 1949,
+      "is_borrowed": false,
+      "borrowed_by": null,
+      "genre": "Dystopian"
+    },
+    {
+      "type": "Novel",
+      "book_id": "NV-AF3DF9CA",
+      "title": "1984",
+      "author": "George Orwell",
+      "publication_year": 1949,
+      "is_borrowed": false,
+      "borrowed_by": null,
+      "genre": "Dystopian"
+    },
+    {
+      "type": "Novel",
+      "book_id": "NV-4BE8E895",
+      "title": "Suç ve Ceza",
+      "author": "Fyodor Dostoyevski",
+      "publication_year": 1866,
+      "is_borrowed": false,
+      "borrowed_by": null,
+      "genre": "Classic"
+    },
+    {
+      "type": "Novel",
+      "book_id": "NV-6FAC3206",
+      "title": "Dune",
+      "author": "Frank Herbert",
+      "publication_year": 1965,
+      "is_borrowed": false,
+      "borrowed_by": null,
+      "genre": "Sci-Fi"
+    },
+    {
+      "type": "Novel",
+      "book_id": "NV-32D7EA55",
+      "title": "Dune",
+      "author": "Frank Herbert",
+      "publication_year": 1984,
+      "is_borrowed": false,
+      "borrowed_by": null,
+      "genre": "Sci-Fi"
+    },
+    {
+      "type": "Magazine",
+      "book_id": "MG-DC21ED89",
+      "title": "Bilim ve Teknik",
+      "author": "TÜBİTAK",
+      "publication_year": 2025,
+      "is_borrowed": false,
+      "borrowed_by": null,
+      "issue": "688"
+    },
+    {
+      "type": "Magazine",
+      "book_id": "MG-72DB7865",
+      "title": "Bilim ve Teknik",
+      "author": "TÜBİTAK",
+      "publication_year": 2025,
+      "is_borrowed": false,
+      "borrowed_by": null,
+      "issue": "688"
+    },
+    {
+      "type": "Magazine",
+      "book_id": "MG-8C2F5FB3",
+      "title": "National Geographic",
+      "author": "NGS",
+      "publication_year": 2024,
+      "is_borrowed": false,
+      "borrowed_by": null,
+      "issue": "04"
+    },
+    {
+      "type": "Magazine",
+      "book_id": "MG-37056655",
+      "title": "Kafa",
+      "author": "Kafa Dergi",
+      "publication_year": 2023,
+      "is_borrowed": true,
+      "borrowed_by": "a",
+      "issue": "91"
+    },
+    {
+      "type": "Magazine",
+      "book_id": "MG-4D26A361",
+      "title": "Atlas",
+      "author": "Atlas Tarih",
+      "publication_year": 2024,
+      "is_borrowed": false,
+      "borrowed_by": null,
+      "issue": "57"
+    },
+    {
+      "type": "Novel",
+      "book_id": "NV-869D9E4E",
+      "title": "Auto",
+      "author": "Author",
+      "publication_year": 2026,
+      "is_borrowed": false,
+      "borrowed_by": null,
+      "genre": "Some Genre"
+    },
+    {
+      "type": "Magazine",
+      "book_id": "MG-DD2F2E9E",
+      "title": "New Magazine",
+      "author": "Tubi",
+      "publication_year": 2025,
+      "is_borrowed": false,
+      "borrowed_by": null,
+      "issue": "56"
+    }
+  ],
+  "users": [
+    {
+      "name": "a",
+      "password_hash": "467dc94cfa19e64a727ed7fc171fb1f1$8907b08e544b28ee5eaf87798e659747ee14db95e9d824b3632174a56ef8ce4f",
+      "borrowed_book_ids": [
+        "MG-37056655",
+        "BK-03BE6042"
+      ]
+    }
+  ]
+}

@@ -1,60 +1,27 @@
 from __future__ import annotations
 
-import json
-import logging
-from pathlib import Path
 from typing import Any
-from models.book import Book
+
+from models.book import Book, Magazine, Novel
 from models.user import User
 
-logger = logging.getLogger(__name__)
-
-
-class LibraryStorageError(Exception):
-    """Raised when saving or loading library data fails."""
-
-
 class Library:
-    """Coordinates books, users, authentication, and JSON persistence."""
-
-    def __init__(
-        self,
-        name: str = "City Library",
-        books: list[Book] | None = None,
-        users: list[User] | None = None,
-    ) -> None:
-        cleaned_name = name.strip() if isinstance(name, str) else ""
-        self.name = cleaned_name or "City Library"
-        self.books: list[Book] = [b for b in (books or []) if isinstance(b, Book)]
-        self.users: list[User] = [u for u in (users or []) if isinstance(u, User)]
+    def __init__(self, name: str) -> None:
+        self.name = name.strip()
+        self.books: list[Book] = []
+        self.users: list[User] = []
 
     def add_book(self, book: Book) -> tuple[bool, str]:
-        if not isinstance(book, Book) or not book.title.strip():
-            return False, "Invalid book."
-        if self.search_book(book.title) is not None:
-            return False, "Book already exists."
-        book.title = book.title.strip()
+        if any(existing.book_id == book.book_id for existing in self.books):
+            return False, f"Book ID already exists: {book.book_id}"
         self.books.append(book)
-        return True, "Book added."
+        return True, f"Added '{book.title}'."
 
     def add_user(self, user: User) -> tuple[bool, str]:
-        if not isinstance(user, User) or not user.name.strip():
-            return False, "Invalid user."
-        normalized_name = user.name.strip()
-        if self.search_user(normalized_name) is not None:
-            return False, "User already exists."
-        user.name = normalized_name
+        if self.search_user(user.name) is not None:
+            return False, f"User '{user.name}' already exists."
         self.users.append(user)
-        return True, "User added."
-
-    def search_book(self, title: str) -> Book | None:
-        if not isinstance(title, str):
-            return None
-        target = title.strip().lower()
-        return next(
-            (b for b in self.books if b.title.strip().lower() == target),
-            None,
-        )
+        return True, f"Registered '{user.name}'."
 
     def search_user(self, name: str) -> User | None:
         if not isinstance(name, str):
@@ -65,36 +32,69 @@ class Library:
             None,
         )
 
-    def login(self, name: str, password: str) -> User | None:
-        user = self.search_user(name)
-        if user is None:
+    def search_book_by_id(self, book_id: str) -> Book | None:
+        if not isinstance(book_id, str):
             return None
-        if hasattr(user, "check_password"):
-            return user if user.check_password(password) else None
-        return user if user.password == password else None
+        target = book_id.strip().lower()
+        return next(
+            (b for b in self.books if b.book_id.lower() == target),
+            None,
+        )
 
-    def show_all_books(self) -> list[str]:
-        return [book.show_info() for book in self.books]
+    def search_books_by_title(self, title: str) -> list[Book]:
+        if not isinstance(title, str):
+            return []
+        target = title.strip().lower()
+        if not target:
+            return []
+        return [
+            b for b in self.books
+            if isinstance(b.title, str) and b.title.strip().lower() == target
+        ]
 
-    def borrow_book(self, user: User, title: str) -> tuple[bool, str]:
-        if not isinstance(user, User):
-            return False, "Invalid user."
-        book = self.search_book(title)
+    def borrow_book_by_id(self, user: User, book_id: str) -> tuple[bool, str]:
+        book = self.search_book_by_id(book_id)
         if book is None:
             return False, "Book not found."
+        if book.is_borrowed:
+            owner = book.borrowed_by or "another user"
+            return False, f"'{book.title}' is already borrowed by {owner}."
         if not user.borrow_book(book):
-            return False, "Book is not available or already borrowed."
+            return False, f"Could not borrow '{book.title}'."
         return True, f"Borrowed '{book.title}'."
 
-    def return_book(self, user: User, title: str) -> tuple[bool, str]:
-        if not isinstance(user, User):
-            return False, "Invalid user."
-        book = self.search_book(title)
+    def return_book_by_id(self, user: User, book_id: str) -> tuple[bool, str]:
+        book = self.search_book_by_id(book_id)
         if book is None:
             return False, "Book not found."
+        if book_id not in user.borrowed_book_ids:
+            return False, f"You did not borrow '{book.title}'."
         if not user.return_book(book):
-            return False, "You have not borrowed this book."
+            return False, f"Could not return '{book.title}'."
         return True, f"Returned '{book.title}'."
+
+    def get_borrowed_books_for_user(self, user: User) -> list[Book]:
+        books: list[Book] = []
+        for book_id in user.show_borrowed_book_ids():
+            book = self.search_book_by_id(book_id)
+            if book is not None:
+                books.append(book)
+        return books
+
+    def show_books_grouped(self) -> dict[str, list[str]]:
+        groups: dict[str, list[str]] = {
+            "Novels": [],
+            "Magazines": [],
+            "Books": [],
+        }
+        for book in self.books:
+            if isinstance(book, Novel):
+                groups["Novels"].append(book.show_info())
+            elif isinstance(book, Magazine):
+                groups["Magazines"].append(book.show_info())
+            else:
+                groups["Books"].append(book.show_info())
+        return groups
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -103,84 +103,20 @@ class Library:
             "users": [user.to_dict() for user in self.users],
         }
 
-    def save(self, file_path: str | Path) -> None:
-        path = Path(file_path)
-        tmp_path = path.with_suffix(f"{path.suffix}.tmp")
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with tmp_path.open("w", encoding="utf-8") as f:
-                json.dump(self.to_dict(), f, indent=2, ensure_ascii=False)
-            tmp_path.replace(path)
-        except (OSError, TypeError, ValueError) as exc:
-            if tmp_path.exists():
-                try:
-                    tmp_path.unlink()
-                except OSError:
-                    pass
-            raise LibraryStorageError(f"Failed to save '{path}': {exc}") from exc
-
     @classmethod
-    def load(cls, file_path: str | Path, default_name: str = "City Library") -> Library:
-        path = Path(file_path)
-        if not path.exists():
-            return cls(name=default_name)
+    def from_dict(cls, data: dict[str, Any]) -> Library:
+        library = cls(name=str(data.get("name", "Library")))
 
-        try:
-            raw = path.read_text(encoding="utf-8").strip()
-            if not raw:
-                return cls(name=default_name)
-            data = json.loads(raw)
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise LibraryStorageError(f"Failed to load '{path}': {exc}") from exc
+        raw_books = data.get("books", [])
+        if isinstance(raw_books, list):
+            for raw_book in raw_books:
+                if isinstance(raw_book, dict):
+                    library.books.append(Book.from_dict(raw_book))
 
-        if not isinstance(data, dict):
-            raise LibraryStorageError("Invalid JSON root: expected object.")
+        raw_users = data.get("users", [])
+        if isinstance(raw_users, list):
+            for raw_user in raw_users:
+                if isinstance(raw_user, dict):
+                    library.users.append(User.from_dict(raw_user))
 
-        books: list[Book] = []
-        for item in data.get("books", []):
-            if isinstance(item, dict):
-                try:
-                    books.append(Book.from_dict(item))
-                except (KeyError, TypeError, ValueError) as exc:
-                    logger.warning("Skipping corrupt book entry: %s", exc)
-
-        users: list[User] = []
-        for item in data.get("users", []):
-            if isinstance(item, dict):
-                try:
-                    users.append(User.from_dict(item))
-                except (KeyError, TypeError, ValueError) as exc:
-                    logger.warning("Skipping corrupt user entry: %s", exc)
-
-        library = cls(
-            name=data.get("name", default_name),
-            books=books,
-            users=users,
-        )
-        library._restore_relationships()
         return library
-
-    def _restore_relationships(self) -> None:
-        books_by_title = {b.title.strip().lower(): b for b in self.books}
-        users_by_name = {u.name.strip().lower(): u for u in self.users}
-
-        for book in self.books:
-            book.is_borrowed = False
-            book.borrowed_by = None
-
-        for user in self.users:
-            valid_titles: list[str] = []
-            for title in user.borrowed_books:
-                book = books_by_title.get(title.strip().lower())
-                if book is None or book.is_borrowed:
-                    continue
-                book.is_borrowed = True
-                book.borrowed_by = user.name
-                valid_titles.append(book.title)
-            user.borrowed_books = valid_titles
-
-        for book in self.books:
-            if book.borrowed_by:
-                owner = users_by_name.get(book.borrowed_by.strip().lower())
-                if owner is not None and book.title not in owner.borrowed_books:
-                    owner.borrowed_books.append(book.title)

@@ -1,82 +1,101 @@
 from __future__ import annotations
 
 import json
-import logging
+import os
 from pathlib import Path
 from typing import Any
 
-from library import Library, LibraryStorageError
+from library import Library
 from models.book import Book
 from models.user import User
-
-logger = logging.getLogger(__name__)
 
 DEFAULT_DATA_FILE = Path("data/library.json")
 
 
 class JSONStorage:
-    """Handles JSON persistence for Library instances."""
-
-    def __init__(self, file_path: str | Path = DEFAULT_DATA_FILE) -> None:
+    def __init__(self, file_path: Path | str = DEFAULT_DATA_FILE) -> None:
         self.file_path = Path(file_path)
 
     def save(self, library: Library) -> None:
-        """Persist library state atomically to JSON."""
-        tmp_path = self.file_path.with_suffix(f"{self.file_path.suffix}.tmp")
-        try:
-            self.file_path.parent.mkdir(parents=True, exist_ok=True)
-            payload: dict[str, Any] = library.to_dict()
-            with tmp_path.open("w", encoding="utf-8") as f:
-                json.dump(payload, f, indent=2, ensure_ascii=False)
-            tmp_path.replace(self.file_path)
-        except (OSError, TypeError, ValueError) as exc:
-            if tmp_path.exists():
-                try:
-                    tmp_path.unlink()
-                except OSError:
-                    pass
-            raise LibraryStorageError(
-                f"Failed to save library data to '{self.file_path}': {exc}"
-            ) from exc
+        self.file_path.parent.mkdir(parents=True, exist_ok=True)
+        payload: dict[str, Any] = library.to_dict()
+        temp_path = self.file_path.with_name(f"{self.file_path.name}.tmp")
+
+        with temp_path.open("w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False, indent=2)
+            handle.flush()
+            os.fsync(handle.fileno())
+
+        os.replace(temp_path, self.file_path)
 
     def load(self, default_name: str = "City Library") -> Library:
-        """Load library state from JSON and restore book-user relationships."""
         if not self.file_path.exists():
-            return Library(name=default_name)
+            return Library(default_name)
 
-        try:
-            raw = self.file_path.read_text(encoding="utf-8").strip()
-            if not raw:
-                return Library(name=default_name)
-            data = json.loads(raw)
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise LibraryStorageError(
-                f"Failed to load library data from '{self.file_path}': {exc}"
-            ) from exc
+        with self.file_path.open("r", encoding="utf-8") as handle:
+            raw_data = json.load(handle)
 
-        if not isinstance(data, dict):
-            raise LibraryStorageError("Invalid JSON root: expected an object.")
+        if not isinstance(raw_data, dict):
+            return Library(default_name)
 
-        books: list[Book] = []
-        for item in data.get("books", []):
-            if isinstance(item, dict):
-                try:
-                    books.append(Book.from_dict(item))
-                except (KeyError, TypeError, ValueError) as exc:
-                    logger.warning("Skipping corrupt book record: %s", exc)
+        library = Library.from_dict(raw_data)
+        if not library.name:
+            library.name = default_name
 
-        users: list[User] = []
-        for item in data.get("users", []):
-            if isinstance(item, dict):
-                try:
-                    users.append(User.from_dict(item))
-                except (KeyError, TypeError, ValueError) as exc:
-                    logger.warning("Skipping corrupt user record: %s", exc)
-
-        library = Library(
-            name=data.get("name", default_name),
-            books=books,
-            users=users,
-        )
-        library._restore_relationships()
+        self._restore_relationships(library, raw_data)
         return library
+
+    def _restore_relationships(self, library: Library, raw_data: dict[str, Any]) -> None:
+        books_by_id: dict[str, Book] = {book.book_id: book for book in library.books}
+        users_by_name: dict[str, User] = {user.name: user for user in library.users}
+
+        # Eski JSON'da borrowed_books (başlık listesi) varsa bir defaya mahsus ID'ye çevir
+        raw_users = raw_data.get("users", [])
+        if isinstance(raw_users, list):
+            for raw_user in raw_users:
+                if not isinstance(raw_user, dict):
+                    continue
+                user = users_by_name.get(str(raw_user.get("name", "")).strip())
+                if user is None:
+                    continue
+                if "borrowed_book_ids" not in raw_user and isinstance(raw_user.get("borrowed_books"), list):
+                    migrated_ids: list[str] = []
+                    for title in raw_user["borrowed_books"]:
+                        if not isinstance(title, str):
+                            continue
+                        match = next(
+                            (b for b in library.books if b.title.lower() == title.strip().lower() and not b.is_borrowed),
+                            None,
+                        )
+                        if match is not None and match.book_id not in migrated_ids:
+                            migrated_ids.append(match.book_id)
+                            match.is_borrowed = True
+                            match.borrowed_by = user.name
+                    user.borrowed_book_ids = migrated_ids
+
+        # ID tabanlı ilişkileri doğrula ve senkronize et
+        valid_user_borrowed_ids: set[str] = set()
+        for user in library.users:
+            cleaned: list[str] = []
+            for book_id in user.borrowed_book_ids:
+                book = books_by_id.get(book_id)
+                if book is None:
+                    continue
+                if book_id not in cleaned:
+                    cleaned.append(book_id)
+                valid_user_borrowed_ids.add(book_id)
+                book.is_borrowed = True
+                book.borrowed_by = user.name
+            user.borrowed_book_ids = cleaned
+
+        for book in library.books:
+            if book.book_id in valid_user_borrowed_ids:
+                continue
+            if book.borrowed_by:
+                owner = users_by_name.get(book.borrowed_by)
+                if owner is not None and book.book_id not in owner.borrowed_book_ids:
+                    owner.borrowed_book_ids.append(book.book_id)
+                    book.is_borrowed = True
+                    continue
+            book.is_borrowed = False
+            book.borrowed_by = None
